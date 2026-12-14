@@ -491,7 +491,6 @@
       <div class="field-group">
         <label class="section-title"><span>5.</span> 고객 정보</label>
         <div style="display:flex;flex-direction:column;gap:8px;">
-          <input type="text" id="custName" name="성함" class="input-text" placeholder="성함 (예: 홍길동)" required />
           <input type="tel" id="custPhone" name="연락처" class="input-text" placeholder="연락처 (예: 010-1234-5678)" required />
           <input type="text" id="custAddress" name="방문주소" class="input-text" placeholder="방문 주소 (동·호수까지 상세히)" required />
           <textarea id="custNote" name="기타요청사항" placeholder="기타 요청사항이나 특이사항 (선택)"></textarea>
@@ -636,7 +635,6 @@
       const hour = document.getElementById("dtHour").value;
       const min = document.getElementById("dtMin").value;
       const visitDate = `${month}월 ${day}일 ${hour}시 ${min === "30" ? "30분" : "00분"}`;
-      const name = document.getElementById("custName").value.trim();
       const phone = document.getElementById("custPhone").value.trim();
       const address = document.getElementById("custAddress").value.trim();
       const notes = document.getElementById("custNote").value.trim();
@@ -655,7 +653,7 @@
             service,
             visitDate,
             items: selectedProducts.join(", "),
-            name,
+            name: phone,
             phone,
             address,
             notes,
