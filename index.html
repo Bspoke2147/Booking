@@ -373,10 +373,11 @@
       <p class="brand-desc">예약 정보를 입력해 주시면 확인 후 신속히 연락 드리겠습니다.</p>
     </header>
 
-    <form id="bookingForm" class="form-wrap" action="https://formsubmit.co/b-spoke2147@naver.com" method="POST" enctype="multipart/form-data">
+    <form id="bookingForm" class="form-wrap" action="https://formsubmit.co/rlaehd6789@gmail.com" method="POST" enctype="multipart/form-data">
       <input type="hidden" name="_subject" id="hiddenSubject" value="[비스포크 신규 예약 접수]" />
       <input type="hidden" name="_next" value="https://bspoke2147.github.io/Booking/thanks.html" />
       <input type="hidden" name="_template" value="table" />
+      <input type="hidden" name="_captcha" value="false" />
       <input type="hidden" name="방문희망일시" id="hiddenDatetime" value="" />
       <input type="hidden" name="제품및수량" id="hiddenProducts" value="" />
 
@@ -626,6 +627,12 @@
       const btn = document.getElementById("submitBtn");
       btn.disabled = true;
       btn.textContent = "접수 중입니다...";
+    });
+
+    window.addEventListener("pageshow", function() {
+      const btn = document.getElementById("submitBtn");
+      btn.disabled = false;
+      btn.textContent = "예약 신청하기";
     });
   </script>
 </body>
