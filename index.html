@@ -373,13 +373,7 @@
       <p class="brand-desc">예약 정보를 입력해 주시면 확인 후 신속히 연락 드리겠습니다.</p>
     </header>
 
-    <form id="bookingForm" class="form-wrap" action="https://formsubmit.co/rlaehd6789@gmail.com" method="POST" enctype="multipart/form-data">
-      <input type="hidden" name="_subject" id="hiddenSubject" value="[비스포크 신규 예약 접수]" />
-      <input type="hidden" name="_next" value="https://bspoke2147.github.io/Booking/thanks.html" />
-      <input type="hidden" name="_template" value="table" />
-      <input type="hidden" name="_captcha" value="false" />
-      <input type="hidden" name="방문희망일시" id="hiddenDatetime" value="" />
-      <input type="hidden" name="제품및수량" id="hiddenProducts" value="" />
+    <form id="bookingForm" class="form-wrap">
 
       <!-- 지점 선택 -->
       <div class="field-group">
@@ -585,27 +579,50 @@
       item.classList.toggle("active", cur > 0);
     });
 
-    document.getElementById("bookingForm").addEventListener("submit", function(e) {
+    const GAS_ENDPOINT = "https://script.google.com/macros/s/AKfycbyycwRgpvfp0HW847sUDfIOk-ifhSQQjsFOOKSwkGiP9WPA5T_F7gRESuH8apNm_Vnf3g/exec";
+
+    function readFileAsBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = String(reader.result || "");
+          const idx = result.indexOf(",");
+          resolve({
+            name: file.name,
+            mimeType: file.type || "image/jpeg",
+            base64: idx >= 0 ? result.slice(idx + 1) : result
+          });
+        };
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+    }
+
+    document.getElementById("bookingForm").addEventListener("submit", async function(e) {
+      e.preventDefault();
+
       const selectedProducts = Object.entries(productQuantities)
         .filter(([_, q]) => q > 0)
         .map(([p, q]) => `${p} ${q}대`);
 
       const warnEl = document.getElementById("prodWarn");
       if (selectedProducts.length === 0) {
-        e.preventDefault();
         warnEl.style.display = "block";
         warnEl.scrollIntoView({ behavior: "smooth", block: "center" });
         return;
       }
       warnEl.style.display = "none";
 
+      const files = [];
       let totalSize = 0;
       document.querySelectorAll('input[type="file"]').forEach(inp => {
-        if (inp.files && inp.files[0]) totalSize += inp.files[0].size;
+        if (inp.files && inp.files[0]) {
+          totalSize += inp.files[0].size;
+          files.push(inp.files[0]);
+        }
       });
       const fileWarn = document.getElementById("fileWarn");
       if (totalSize > 10 * 1024 * 1024) {
-        e.preventDefault();
         fileWarn.style.display = "block";
         fileWarn.scrollIntoView({ behavior: "smooth", block: "center" });
         return;
@@ -613,20 +630,52 @@
       fileWarn.style.display = "none";
 
       const branch = document.querySelector('input[name="예약지점"]:checked').value;
+      const service = document.querySelector('input[name="서비스종류"]:checked').value;
       const month = document.getElementById("dtMonth").value;
       const day = document.getElementById("dtDay").value;
       const hour = document.getElementById("dtHour").value;
       const min = document.getElementById("dtMin").value;
-      const datetime = `${month}월 ${day}일 ${hour}시 ${min === "30" ? "30분" : "00분"}`;
+      const visitDate = `${month}월 ${day}일 ${hour}시 ${min === "30" ? "30분" : "00분"}`;
       const name = document.getElementById("custName").value.trim();
-
-      document.getElementById("hiddenDatetime").value = datetime;
-      document.getElementById("hiddenProducts").value = selectedProducts.join(", ");
-      document.getElementById("hiddenSubject").value = `[비스포크 ${branch}] ${name}님 예약 접수 (${datetime})`;
+      const phone = document.getElementById("custPhone").value.trim();
+      const address = document.getElementById("custAddress").value.trim();
+      const notes = document.getElementById("custNote").value.trim();
 
       const btn = document.getElementById("submitBtn");
       btn.disabled = true;
       btn.textContent = "접수 중입니다...";
+
+      try {
+        const photos = await Promise.all(files.map(readFileAsBase64));
+        const res = await fetch(GAS_ENDPOINT, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            branch,
+            service,
+            visitDate,
+            items: selectedProducts.join(", "),
+            name,
+            phone,
+            address,
+            notes,
+            photos
+          })
+        });
+        const data = await res.json();
+        if (!data || !data.ok) {
+          throw new Error((data && data.error) || "메일 발송 실패");
+        }
+        btn.textContent = "접수 완료!";
+        btn.style.background = "linear-gradient(135deg, #16a34a 0%, #15803d 100%)";
+        setTimeout(() => {
+          window.location.href = "thanks.html";
+        }, 600);
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = "예약 신청하기";
+        alert("접수 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.");
+      }
     });
 
     window.addEventListener("pageshow", function() {
