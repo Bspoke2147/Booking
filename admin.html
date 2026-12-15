@@ -1736,7 +1736,9 @@ function render() {
   }
 
   listEl.innerHTML = displayList.map(b => {
-    const telHref = `tel:${String(b.phone || "").replace(/[^0-9+]/g, "")}`;
+    const cleanPhone = String(b.phone || "").replace(/[^0-9+]/g, "");
+    const telHref = `tel:${cleanPhone}`;
+    const smsHref = `sms:${cleanPhone}?body=${encodeURIComponent(formatCustomerSms(b))}`;
     const isConfirming = confirmDeleteId === b.id;
     const eta = etaCache[b.id];
     const createdText = formatCreatedAt(b.createdAt);
@@ -1809,10 +1811,7 @@ function render() {
         ` : `
           <div class="card-actions">
             <a class="tel-btn" href="${esc(telHref)}">📞 전화</a>
-            <button type="button" data-action="copy-addr">📍 주소복사</button>
-            <button type="button" data-action="copy-all">📋 바로 복사하기</button>
-            <button type="button" data-action="view-sms">📩 고객문자</button>
-            <button type="button" data-action="view-tpl">📋 캘린더</button>
+            <a class="btn" href="${esc(smsHref)}" data-action="send-sms">📩 고객문자</a>
             <button type="button" data-action="check-eta">🚗 TMAP</button>
             <button type="button" data-action="nav">🧭 길안내</button>
             <button type="button" class="btn-ghost" data-action="edit">수정</button>
@@ -2205,14 +2204,10 @@ document.getElementById("bookingList").addEventListener("click", async e => {
       document.getElementById("photoLightboxImg").src = photoCache[fid] || "";
       document.getElementById("photoLightbox").classList.add("open");
     }
-  } else if (action === "copy-addr") {
-    copyPlainText(item.address, "주소를 복사했어요!");
-  } else if (action === "copy-all") {
-    copyPlainText(formatTemplate(item), "예약 내용을 복사했어요!");
-  } else if (action === "view-sms") {
-    openTplModal(item, "sms");
-  } else if (action === "view-tpl") {
-    openTplModal(item, "cal");
+  } else if (action === "send-sms") {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(formatCustomerSms(item)).catch(() => {});
+    }
   } else if (action === "check-eta") {
     checkEtaForItem(item);
   } else if (action === "nav") {
