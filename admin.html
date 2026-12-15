@@ -1634,18 +1634,52 @@ function showLock(msg, isLocked) {
     input.disabled = true;
     btn.disabled = true;
     btn.textContent = "잠금됨";
+    ensureUnlockCheckBtn(true);
   } else if (localStorage.getItem("bespoke_locked") === "1") {
     input.disabled = true;
     btn.disabled = true;
     btn.textContent = "잠금됨";
     err.textContent = "비밀번호 3회 오류로 잠겼습니다. 관리자에게 문의하세요.";
     err.style.display = "block";
+    ensureUnlockCheckBtn(true);
   } else {
     input.disabled = false;
     btn.disabled = false;
     btn.textContent = "열기";
+    ensureUnlockCheckBtn(false);
     setTimeout(() => input.focus(), 120);
   }
+}
+
+function ensureUnlockCheckBtn(show) {
+  let chk = document.getElementById("unlockCheckBtn");
+  if (!chk && show) {
+    chk = document.createElement("button");
+    chk.type = "button";
+    chk.id = "unlockCheckBtn";
+    chk.className = "btn-ghost";
+    chk.style.cssText = "width:100%;margin-top:8px;font-size:12px;";
+    chk.textContent = "관리자 해제 후 다시 확인";
+    chk.addEventListener("click", async () => {
+      chk.disabled = true;
+      chk.textContent = "확인 중...";
+      try {
+        const res = await apiGet({ action: "list" }, "0000");
+        if (!res.locked) {
+          localStorage.removeItem("bespoke_locked");
+          showLock("");
+          return;
+        }
+        showLock("아직 잠금 상태입니다. 관리자에게 해제를 요청하세요.", true);
+      } catch (e) {
+        chk.textContent = "관리자 해제 후 다시 확인";
+      } finally {
+        chk.disabled = false;
+      }
+    });
+    document.getElementById("pinBtn").parentElement.appendChild(chk);
+  }
+  if (chk) chk.style.display = show ? "block" : "none";
 }
 
 function showApp() {
