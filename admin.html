@@ -1799,7 +1799,7 @@ function render() {
       <article class="card status-${esc(b.status)}" data-id="${esc(b.id)}">
         <div class="card-head">
           <div>
-            <div class="card-when">🍀 ${esc(b.datetime)}</div>
+            <div class="card-when">${esc(b.datetime)}</div>
             ${createdText ? `<div class="created-at">🕒 접수 ${esc(createdText)}</div>` : ""}
             <div class="badges">
               <button type="button" class="badge branch" data-action="cycle-branch" style="border:none;" title="눌러서 지점 변경">${esc(b.branch)}</button>
