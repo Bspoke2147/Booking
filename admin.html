@@ -1361,8 +1361,9 @@ async function apiPost(payload) {
   return res.json();
 }
 
-async function syncFromSheet(silent) {
-  if (!PIN || syncing) return;
+async function syncFromSheet(silent, force) {
+  if (!PIN) return;
+  if (syncing && !force) return;
   syncing = true;
   if (!silent) setSyncState("시트에서 불러오는 중...", false);
   try {
@@ -1377,6 +1378,15 @@ async function syncFromSheet(silent) {
     setSyncState("동기화 실패 · " + (e.message || "네트워크"), true);
   } finally {
     syncing = false;
+  }
+}
+
+function upsertLocal(item) {
+  const idx = BOOKINGS.findIndex(x => x.id === item.id);
+  if (idx >= 0) {
+    BOOKINGS[idx] = Object.assign({}, BOOKINGS[idx], item);
+  } else {
+    BOOKINGS.unshift(item);
   }
 }
 
@@ -1949,8 +1959,10 @@ document.getElementById("bookingList").addEventListener("click", async e => {
     render();
     try {
       await pushBooking(item);
+      upsertLocal(item);
       showToast(`상태: ${item.status}`);
-      syncFromSheet(true);
+      render();
+      syncFromSheet(true, true);
     } catch (err) {
       item.status = prev;
       render();
@@ -1964,8 +1976,10 @@ document.getElementById("bookingList").addEventListener("click", async e => {
     render();
     try {
       await pushBooking(item);
+      upsertLocal(item);
       showToast(`지점: ${item.branch}`);
-      syncFromSheet(true);
+      render();
+      syncFromSheet(true, true);
     } catch (err) {
       item.branch = prev;
       render();
@@ -2009,10 +2023,10 @@ document.getElementById("bookingList").addEventListener("click", async e => {
       BOOKINGS = BOOKINGS.filter(x => x.id !== id);
       showToast("삭제했어요");
       render();
-      syncFromSheet(true);
+      syncFromSheet(true, true);
     } catch (err) {
       showToast("삭제 실패: " + err.message);
-      syncFromSheet(true);
+      syncFromSheet(true, true);
     }
   }
 });
@@ -2120,9 +2134,11 @@ document.getElementById("bookingForm").addEventListener("submit", async e => {
   if (submitBtn) submitBtn.disabled = true;
   try {
     await pushBooking(item);
+    upsertLocal(item);
     closeFormModal();
     showToast("시트에 저장했어요");
-    await syncFromSheet(true);
+    render();
+    syncFromSheet(true, true);
   } catch (err) {
     showToast("저장 실패: " + err.message);
   } finally {
@@ -2174,9 +2190,11 @@ document.getElementById("parsePasteBtn").addEventListener("click", async () => {
   btn.disabled = true;
   try {
     await pushBooking(item);
+    upsertLocal(item);
     pasteModal.classList.remove("open");
     showToast("양식을 분석해 시트에 등록했어요");
-    await syncFromSheet(true);
+    render();
+    syncFromSheet(true, true);
   } catch (err) {
     showToast("저장 실패: " + err.message);
   } finally {
