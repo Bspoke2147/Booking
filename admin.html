@@ -1146,6 +1146,7 @@
         <button type="button" class="chip" data-branch="대치점">대치점</button>
         <button type="button" class="chip" data-branch="작전점">작전점</button>
         <button type="button" class="chip" data-branch="덕소점">덕소점</button>
+        <button type="button" class="chip" data-branch="의정부점">의정부점</button>
         <button type="button" class="chip" data-channel="문자">💬 문자</button>
         <button type="button" class="chip" data-channel="통화">📞 통화</button>
         <button type="button" class="chip" data-channel="네이버예약">🟢 네이버</button>
@@ -1201,6 +1202,7 @@
               <option value="대치점">대치점</option>
               <option value="작전점">작전점</option>
               <option value="덕소점">덕소점</option>
+              <option value="의정부점">의정부점</option>
             </select>
           </label>
           <label class="field">접수경로
@@ -1300,6 +1302,7 @@
               <option value="대치점">대치점</option>
               <option value="작전점">작전점</option>
               <option value="덕소점">덕소점</option>
+              <option value="의정부점">의정부점</option>
             </select>
           </label>
           <label class="field">접수경로
@@ -1371,7 +1374,10 @@
   <script>
 const GAS = "https://script.google.com/macros/s/AKfycbyycwRgpvfp0HW847sUDfIOk-ifhSQQjsFOOKSwkGiP9WPA5T_F7gRESuH8apNm_Vnf3g/exec";
 const STATUS_ORDER = ["접수대기", "예약확정", "작업중", "작업완료", "정산완료", "취소", "예약거절"];
-const BRANCH_ORDER = ["대치점", "작전점", "덕소점"];
+const ALL_BRANCHES = ["대치점", "작전점", "덕소점", "의정부점"];
+let ALLOWED_BRANCHES = ALL_BRANCHES.slice();
+let IS_MASTER = false;
+const BRANCH_ORDER = ALL_BRANCHES;
 
 const BRANCH_LINKS = {
   "대치점": "▶비스포크 대치점(네이버)\n(https://m.place.naver.com/place/1694520828/home?entry=pll)",
@@ -1514,6 +1520,41 @@ async function apiPost(payload) {
   return res.json();
 }
 
+function applyBranchPermissions(data) {
+  if (Array.isArray(data.allowedBranches) && data.allowedBranches.length) {
+    ALLOWED_BRANCHES = data.allowedBranches.slice();
+  }
+  if (typeof data.isMaster === "boolean") {
+    IS_MASTER = data.isMaster;
+  }
+  const allChip = document.querySelector('#branchFilters [data-branch="전체"]');
+  if (allChip) allChip.style.display = ALLOWED_BRANCHES.length > 1 ? "" : "none";
+  document.querySelectorAll('#branchFilters [data-branch]').forEach(ch => {
+    const b = ch.dataset.branch;
+    if (b === "전체") return;
+    ch.style.display = ALLOWED_BRANCHES.includes(b) ? "" : "none";
+  });
+  if (ALLOWED_BRANCHES.length === 1) {
+    filterBranch = ALLOWED_BRANCHES[0];
+  } else if (filterBranch !== "전체" && !ALLOWED_BRANCHES.includes(filterBranch)) {
+    filterBranch = "전체";
+  }
+  document.querySelectorAll('#branchFilters [data-branch]').forEach(c => {
+    c.classList.toggle("active", c.dataset.branch === filterBranch);
+  });
+  ["fBranch", "pBranch"].forEach(selId => {
+    const sel = document.getElementById(selId);
+    if (!sel) return;
+    const prev = sel.value;
+    sel.innerHTML = ALLOWED_BRANCHES.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join("");
+    sel.value = ALLOWED_BRANCHES.includes(prev) ? prev : ALLOWED_BRANCHES[0];
+  });
+  const sheetBtn = document.getElementById("openSheetBtn");
+  if (sheetBtn) {
+    sheetBtn.style.display = (IS_MASTER && SHEET_URL) ? "inline-flex" : "none";
+  }
+}
+
 async function syncFromSheet(silent, force) {
   if (!PIN) return;
   if (syncing && !force) return;
@@ -1522,7 +1563,15 @@ async function syncFromSheet(silent, force) {
   try {
     const prevIds = new Set(BOOKINGS.map(b => b.id));
     const data = await apiGet({ action: "list" });
-    if (!data.ok) throw new Error(data.error || "시트 동기화 실패");
+    if (!data.ok) {
+      if (String(data.error || "").includes("PIN")) {
+        localStorage.removeItem("bespoke_pin");
+        PIN = "";
+        showLock("비밀번호가 변경되었습니다. 다시 입력해 주세요.");
+        return;
+      }
+      throw new Error(data.error || "시트 동기화 실패");
+    }
     BOOKINGS = (data.bookings || []).map(normalizeBooking);
     if (prevIds.size > 0) {
       const newlyArrived = BOOKINGS.filter(b => !prevIds.has(b.id) && b.status === "접수대기");
@@ -1530,7 +1579,8 @@ async function syncFromSheet(silent, force) {
         showToast("🔔 예약이 접수되었습니다!");
       }
     }
-    if (data.sheetUrl) SHEET_URL = data.sheetUrl;
+    if (data.sheetUrl !== undefined) SHEET_URL = data.sheetUrl || "";
+    applyBranchPermissions(data);
     lastSync = new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
     setSyncState(`시트 동기화 ${lastSync}`, false);
     render();
@@ -1600,6 +1650,7 @@ async function unlock() {
     localStorage.setItem("bespoke_pin", PIN);
     BOOKINGS = (data.bookings || []).map(normalizeBooking);
     SHEET_URL = data.sheetUrl || "";
+    applyBranchPermissions(data);
     lastSync = new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
     document.getElementById("pinError").style.display = "none";
     showApp();
@@ -2178,10 +2229,11 @@ document.getElementById("bookingList").addEventListener("click", async e => {
       showToast("저장 실패: " + err.message);
     }
   } else if (action === "cycle-branch") {
-    const curIdx = BRANCH_ORDER.indexOf(item.branch);
-    const nextIdx = curIdx >= 0 ? (curIdx + 1) % BRANCH_ORDER.length : 0;
+    if (ALLOWED_BRANCHES.length <= 1) return;
+    const curIdx = ALLOWED_BRANCHES.indexOf(item.branch);
+    const nextIdx = curIdx >= 0 ? (curIdx + 1) % ALLOWED_BRANCHES.length : 0;
     const prev = item.branch;
-    item.branch = BRANCH_ORDER[nextIdx];
+    item.branch = ALLOWED_BRANCHES[nextIdx];
     render();
     try {
       await pushBooking(item);
