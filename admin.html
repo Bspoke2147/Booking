@@ -290,8 +290,47 @@
       background: var(--accent);
     }
 
+    .card.status-접수대기::before { background: var(--warn); }
     .card.status-작업완료::before { background: var(--ok); }
     .card.status-정산완료::before { background: var(--done); }
+    .card.status-예약거절::before { background: var(--danger); }
+    .card.status-예약거절 { opacity: 0.74; }
+    .card.status-예약거절 .card-when,
+    .card.status-예약거절 .created-at,
+    .card.status-예약거절 .row-v,
+    .card.status-예약거절 .price-main,
+    .card.status-예약거절 .deposit-note {
+      text-decoration: line-through;
+      color: var(--muted);
+    }
+
+    .created-at {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 3px;
+      font-family: 'JetBrains Mono', 'Pretendard', sans-serif;
+    }
+
+    .decision-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .btn-accept {
+      background: var(--ok-soft);
+      color: var(--ok);
+      border-color: transparent;
+      font-weight: 700;
+    }
+
+    .btn-reject {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border-color: transparent;
+      font-weight: 700;
+    }
 
     .card-head {
       display: flex;
@@ -341,9 +380,11 @@
       border: none;
       flex-shrink: 0;
     }
+    .status-pill.접수대기 { background: var(--warn-soft); color: var(--warn); }
     .status-pill.예약확정 { background: var(--accent-soft); color: var(--accent-text); }
     .status-pill.작업완료 { background: var(--ok-soft); color: var(--ok); }
     .status-pill.정산완료 { background: var(--done-soft); color: var(--done); }
+    .status-pill.예약거절 { background: var(--danger-soft); color: var(--danger); }
 
     .rows {
       display: grid;
@@ -1043,9 +1084,11 @@
     <section class="filter-bar" aria-label="필터">
       <div class="chips-scroll" id="statusFilters">
         <button type="button" class="chip active" data-status="전체">전체</button>
+        <button type="button" class="chip" data-status="접수대기">접수대기</button>
         <button type="button" class="chip" data-status="예약확정">예약확정</button>
         <button type="button" class="chip" data-status="작업완료">작업완료</button>
         <button type="button" class="chip" data-status="정산완료">정산완료</button>
+        <button type="button" class="chip" data-status="예약거절">예약거절</button>
       </div>
       <div class="chips-scroll" id="branchFilters">
         <button type="button" class="chip active" data-branch="전체">전지점</button>
@@ -1171,9 +1214,11 @@
           </label>
           <label class="field">진행상태
             <select id="fStatus">
+              <option value="접수대기">접수대기</option>
               <option value="예약확정">예약확정</option>
               <option value="작업완료">작업완료</option>
               <option value="정산완료">정산완료</option>
+              <option value="예약거절">예약거절</option>
             </select>
           </label>
         </div>
@@ -1269,7 +1314,7 @@
   </div>
   <script>
 const GAS = "https://script.google.com/macros/s/AKfycbyycwRgpvfp0HW847sUDfIOk-ifhSQQjsFOOKSwkGiP9WPA5T_F7gRESuH8apNm_Vnf3g/exec";
-const STATUS_ORDER = ["예약확정", "작업완료", "정산완료"];
+const STATUS_ORDER = ["접수대기", "예약확정", "작업완료", "정산완료", "예약거절"];
 const BRANCH_ORDER = ["대치점", "작전점", "덕소점"];
 
 const BRANCH_LINKS = {
@@ -1340,6 +1385,24 @@ function parsePriceMan(text) {
   return n >= 10000 ? Math.round(n / 10000) : n;
 }
 
+function formatCreatedAt(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso);
+  const parts = new Intl.DateTimeFormat("ko-KR", {
+    timeZone: "Asia/Seoul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false
+  }).formatToParts(d);
+  const map = {};
+  parts.forEach(p => { map[p.type] = p.value; });
+  return `${map.year}.${map.month}.${map.day} ${map.hour}:${map.minute}`;
+}
+
 function normalizeBooking(b) {
   return {
     id: String(b.id || ""),
@@ -1355,7 +1418,9 @@ function normalizeBooking(b) {
     parking: b.parking || "작업차량 주차불가 시 주차비용 청구",
     note: b.note || "요청 없음",
     status: b.status || "예약확정",
-    photos: Array.isArray(b.photos) ? b.photos.filter(Boolean) : []
+    photos: Array.isArray(b.photos) ? b.photos.filter(Boolean) : [],
+    createdAt: b.createdAt || "",
+    updatedAt: b.updatedAt || ""
   };
 }
 
@@ -1552,9 +1617,9 @@ function render() {
     return true;
   });
 
-  const upcomingCount = all.filter(b => b.status === "예약확정").length;
-  const doneCount = all.filter(b => b.status !== "예약확정").length;
-  const totalMan = filtered.reduce((acc, b) => acc + parsePriceMan(b.price), 0);
+  const upcomingCount = all.filter(b => b.status === "예약확정" || b.status === "접수대기").length;
+  const doneCount = all.filter(b => b.status === "작업완료" || b.status === "정산완료").length;
+  const totalMan = filtered.filter(b => b.status !== "예약거절").reduce((acc, b) => acc + parsePriceMan(b.price), 0);
 
   document.getElementById("statUpcoming").textContent = `${upcomingCount}건`;
   document.getElementById("statDone").textContent = `${doneCount}건`;
@@ -1597,11 +1662,13 @@ function render() {
     const telHref = `tel:${String(b.phone || "").replace(/[^0-9+]/g, "")}`;
     const isConfirming = confirmDeleteId === b.id;
     const eta = etaCache[b.id];
+    const createdText = formatCreatedAt(b.createdAt);
     return `
       <article class="card status-${esc(b.status)}" data-id="${esc(b.id)}">
         <div class="card-head">
           <div>
             <div class="card-when">🍀 ${esc(b.datetime)}</div>
+            ${createdText ? `<div class="created-at">🕒 접수 ${esc(createdText)}</div>` : ""}
             <div class="badges">
               <button type="button" class="badge branch" data-action="cycle-branch" style="border:none;" title="눌러서 지점 변경">${esc(b.branch)}</button>
               <span class="badge ch-${esc(b.channel)}">${esc(b.channel)}</span>
@@ -1635,6 +1702,13 @@ function render() {
           <span class="price-main">💰 ${esc(b.price)}</span>
           <span class="deposit-note">${esc(b.deposit || "예약금 생략")}</span>
         </div>
+
+        ${b.status === "접수대기" && !isConfirming ? `
+          <div class="decision-bar">
+            <button type="button" class="btn-accept" data-action="accept-booking">✅ 수락</button>
+            <button type="button" class="btn-reject" data-action="reject-booking">❌ 거절</button>
+          </div>
+        ` : ""}
 
         ${isConfirming ? `
           <div class="confirm-box">
@@ -1705,7 +1779,7 @@ function renderCalendar(items) {
     const dayItems = byDay.get(d) || [];
     let badgeHtml = "";
     if (dayItems.length > 0) {
-      const hasActive = dayItems.some(x => x.status === "예약확정");
+      const hasActive = dayItems.some(x => x.status === "예약확정" || x.status === "접수대기");
       badgeHtml = `<div class="cal-dots"><span class="cal-pill ${hasActive ? "" : "done"}">${dayItems.length}건</span></div>`;
     }
     cells.push(`
@@ -1970,7 +2044,22 @@ document.getElementById("bookingList").addEventListener("click", async e => {
 
   const action = btn.dataset.action;
 
-  if (action === "cycle-status") {
+  if (action === "accept-booking" || action === "reject-booking") {
+    const prev = item.status;
+    item.status = action === "accept-booking" ? "예약확정" : "예약거절";
+    render();
+    try {
+      await pushBooking(item);
+      upsertLocal(item);
+      showToast(action === "accept-booking" ? "예약을 수락했어요!" : "예약을 거절 처리했어요.");
+      render();
+      syncFromSheet(true, true);
+    } catch (err) {
+      item.status = prev;
+      render();
+      showToast("저장 실패: " + err.message);
+    }
+  } else if (action === "cycle-status") {
     const nextIdx = (STATUS_ORDER.indexOf(item.status) + 1) % STATUS_ORDER.length;
     const prev = item.status;
     item.status = STATUS_ORDER[nextIdx];
