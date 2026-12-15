@@ -315,6 +315,48 @@
       color: var(--muted);
     }
 
+    /* Coupon Row */
+    .coupon-row {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    .coupon-row .input-text {
+      flex: 1;
+      padding: 10px 12px;
+      font-size: 14px;
+    }
+
+    .coupon-btn {
+      background: #0f172a;
+      border: 1px solid #38bdf8;
+      color: #38bdf8;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 700;
+      padding: 0 16px;
+      border-radius: 12px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .coupon-msg {
+      font-size: 12px;
+      font-weight: 600;
+      display: none;
+    }
+
+    .coupon-msg.ok {
+      display: block;
+      color: #34d399;
+    }
+
+    .coupon-msg.err {
+      display: block;
+      color: #f87171;
+    }
+
     .qty-control {
       display: flex;
       align-items: center;
@@ -637,6 +679,11 @@
             </div>
           </div>
         </div>
+        <div class="coupon-row">
+          <input type="text" id="couponInput" class="input-text" placeholder="할인 쿠폰 코드 입력 (선택)" autocomplete="off" />
+          <button type="button" class="coupon-btn" id="couponApplyBtn">적용</button>
+        </div>
+        <div class="coupon-msg" id="couponMsg"></div>
         <div class="estimate-box" id="estimateBox">
           <div class="estimate-top">
             <span class="estimate-label">예상 견적 (<span id="estService">베이직</span>)</span>
@@ -724,6 +771,11 @@
       "상업용": { "벽걸이": null, "스탠드": null, "2in1": null, "천정형 1way": null, "천정형 4way": null, "기타/대형": null }
     };
 
+    const COUPONS = {
+      "BSPOKE2027": { label: "bspoke2027", perUnitManwon: 1 }
+    };
+    let appliedCouponCode = null;
+
     const productQuantities = {};
 
     function updatePricingUI() {
@@ -749,6 +801,7 @@
 
       let totalManwon = 0;
       let totalCount = 0;
+      let pricedCount = 0;
       let hasCustom = false;
 
       Object.entries(productQuantities).forEach(([pName, qty]) => {
@@ -758,24 +811,64 @@
         if (unit == null) {
           hasCustom = true;
         } else {
+          pricedCount += qty;
           totalManwon += unit * qty;
         }
       });
 
+      const coupon = appliedCouponCode ? COUPONS[appliedCouponCode] : null;
+      const discountManwon = coupon ? coupon.perUnitManwon * totalCount : 0;
+
       if (totalCount === 0) {
         estTotalEl.textContent = "제품을 선택해 주세요";
-        estSubEl.textContent = "수량을 선택하면 예상 금액이 자동 계산됩니다 (현장 확인 후 확정)";
+        estSubEl.textContent = coupon
+          ? `쿠폰(${coupon.label}) 적용됨 · 수량 선택 시 대당 ${coupon.perUnitManwon}만원 할인`
+          : "수량을 선택하면 예상 금액이 자동 계산됩니다 (현장 확인 후 확정)";
       } else if (service === "상업용" || (hasCustom && totalManwon === 0)) {
         estTotalEl.textContent = "별도 견적 (상담 안내)";
-        estSubEl.textContent = `총 ${totalCount}대 선택됨 · 사진 첨부 시 빠른 견적 안내`;
+        estSubEl.textContent = coupon
+          ? `총 ${totalCount}대 · 쿠폰(${coupon.label}) 대당 ${coupon.perUnitManwon}만원 할인 적용`
+          : `총 ${totalCount}대 선택됨 · 사진 첨부 시 빠른 견적 안내`;
       } else if (hasCustom) {
-        estTotalEl.textContent = `${totalManwon.toLocaleString()}만원 + 별도 견적`;
-        estSubEl.textContent = `총 ${totalCount}대 · 기타/대형 품목은 사진·현장 확인 후 확정`;
+        const finalManwon = Math.max(0, totalManwon - (coupon ? coupon.perUnitManwon * pricedCount : 0));
+        estTotalEl.textContent = `${finalManwon.toLocaleString()}만원 + 별도 견적`;
+        estSubEl.textContent = coupon
+          ? `쿠폰(${coupon.label}) -${coupon.perUnitManwon * pricedCount}만원 할인 적용 · 기타/대형 별도`
+          : `총 ${totalCount}대 · 기타/대형 품목은 사진·현장 확인 후 확정`;
       } else {
-        estTotalEl.textContent = `${totalManwon.toLocaleString()}만원`;
-        estSubEl.textContent = `총 ${totalCount}대 · 현장 상태 확인 후 최종 확정`;
+        const finalManwon = Math.max(0, totalManwon - discountManwon);
+        estTotalEl.textContent = `${finalManwon.toLocaleString()}만원`;
+        estSubEl.textContent = coupon
+          ? `정상 ${totalManwon.toLocaleString()}만원 → 쿠폰(${coupon.label}) -${discountManwon.toLocaleString()}만원 할인`
+          : `총 ${totalCount}대 · 현장 상태 확인 후 최종 확정`;
       }
     }
+
+    document.getElementById("couponApplyBtn").addEventListener("click", function() {
+      const inp = document.getElementById("couponInput");
+      const msg = document.getElementById("couponMsg");
+      const raw = inp.value.trim();
+      const key = raw.toUpperCase();
+
+      if (!raw) {
+        appliedCouponCode = null;
+        msg.className = "coupon-msg";
+        msg.textContent = "";
+        updatePricingUI();
+        return;
+      }
+
+      if (COUPONS[key]) {
+        appliedCouponCode = key;
+        msg.className = "coupon-msg ok";
+        msg.textContent = `✓ 쿠폰(${COUPONS[key].label}) 적용됨 — 대당 ${COUPONS[key].perUnitManwon}만원 할인`;
+      } else {
+        appliedCouponCode = null;
+        msg.className = "coupon-msg err";
+        msg.textContent = "유효하지 않은 쿠폰 코드입니다.";
+      }
+      updatePricingUI();
+    });
 
     document.getElementById("priceToggleBtn").addEventListener("click", function() {
       const wrap = document.getElementById("priceTableWrap");
@@ -871,7 +964,8 @@
       const address = document.getElementById("custAddress").value.trim();
       const rawNotes = document.getElementById("custNote").value.trim();
       const estText = document.getElementById("estTotal").textContent;
-      const notes = rawNotes ? `[예상 견적: ${estText}] ${rawNotes}` : `[예상 견적: ${estText}]`;
+      const couponTag = appliedCouponCode ? ` / 쿠폰: ${COUPONS[appliedCouponCode].label}(대당 ${COUPONS[appliedCouponCode].perUnitManwon}만원 할인)` : "";
+      const notes = rawNotes ? `[예상 견적: ${estText}${couponTag}] ${rawNotes}` : `[예상 견적: ${estText}${couponTag}]`;
 
       const btn = document.getElementById("submitBtn");
       btn.disabled = true;
