@@ -1450,9 +1450,16 @@ async function syncFromSheet(silent, force) {
   syncing = true;
   if (!silent) setSyncState("시트에서 불러오는 중...", false);
   try {
+    const prevIds = new Set(BOOKINGS.map(b => b.id));
     const data = await apiGet({ action: "list" });
     if (!data.ok) throw new Error(data.error || "시트 동기화 실패");
     BOOKINGS = (data.bookings || []).map(normalizeBooking);
+    if (prevIds.size > 0) {
+      const newlyArrived = BOOKINGS.filter(b => !prevIds.has(b.id) && b.status === "접수대기");
+      if (newlyArrived.length > 0) {
+        showToast("🔔 예약이 접수되었습니다!");
+      }
+    }
     if (data.sheetUrl) SHEET_URL = data.sheetUrl;
     lastSync = new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
     setSyncState(`시트 동기화 ${lastSync}`, false);
