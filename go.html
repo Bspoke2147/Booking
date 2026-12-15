@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>티맵 길안내 연결</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      text-align: center;
+    }
+    .box {
+      max-width: 360px;
+      width: 100%;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 24px 18px;
+    }
+    h1 { font-size: 18px; margin: 0 0 8px; }
+    p { font-size: 13.5px; color: #94a3b8; margin: 0 0 18px; line-height: 1.5; word-break: keep-all; }
+    .btn {
+      display: block;
+      width: 100%;
+      box-sizing: border-box;
+      padding: 13px 16px;
+      border-radius: 12px;
+      font-size: 15px;
+      font-weight: 700;
+      text-decoration: none;
+      margin-bottom: 10px;
+    }
+    .btn-tmap { background: #0284c7; color: #fff; }
+    .btn-kakao { background: #fee500; color: #191919; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1 id="destTitle">티맵 길안내 연결 중...</h1>
+    <p id="destAddr"></p>
+    <a class="btn btn-tmap" id="tmapBtn" href="#">🧭 티맵 앱 바로 열기</a>
+    <a class="btn btn-kakao" id="kakaoBtn" href="#">🗺️ 카카오맵으로 열기</a>
+  </div>
+  <script>
+    const params = new URLSearchParams(location.search);
+    const name = params.get("name") || "도착지";
+    const lon = params.get("lon") || "";
+    const lat = params.get("lat") || "";
+    document.getElementById("destAddr").textContent = name;
+
+    if (lon && lat) {
+      const encodedName = encodeURIComponent(name);
+      const tmapUrl = `tmap://route?referrer=com.skt.Tmap&goalx=${encodeURIComponent(lon)}&goaly=${encodeURIComponent(lat)}&goalname=${encodedName}`;
+      const kakaoUrl = `https://map.kakao.com/link/to/${encodedName},${encodeURIComponent(lat)},${encodeURIComponent(lon)}`;
+      document.getElementById("tmapBtn").href = tmapUrl;
+      document.getElementById("kakaoBtn").href = kakaoUrl;
+      setTimeout(() => {
+        window.location.href = tmapUrl;
+      }, 150);
+    } else {
+      document.getElementById("destTitle").textContent = "목적지 좌표가 없습니다";
+    }
+  </script>
+</body>
+</html>
