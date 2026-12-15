@@ -291,10 +291,18 @@
     }
 
     .card.status-접수대기::before { background: var(--warn); }
+    .card.status-작업중::before { background: #8b5cf6; }
     .card.status-작업완료::before { background: var(--ok); }
     .card.status-정산완료::before { background: var(--done); }
+    .card.status-취소::before,
     .card.status-예약거절::before { background: var(--danger); }
+    .card.status-취소,
     .card.status-예약거절 { opacity: 0.74; }
+    .card.status-취소 .card-when,
+    .card.status-취소 .created-at,
+    .card.status-취소 .row-v,
+    .card.status-취소 .price-main,
+    .card.status-취소 .deposit-note,
     .card.status-예약거절 .card-when,
     .card.status-예약거절 .created-at,
     .card.status-예약거절 .row-v,
@@ -382,8 +390,13 @@
     }
     .status-pill.접수대기 { background: var(--warn-soft); color: var(--warn); }
     .status-pill.예약확정 { background: var(--accent-soft); color: var(--accent-text); }
+    .status-pill.작업중 { background: rgba(139, 92, 246, 0.14); color: #7c3aed; }
+    @media (prefers-color-scheme: dark) {
+      .status-pill.작업중 { background: rgba(167, 139, 250, 0.18); color: #c4b5fd; }
+    }
     .status-pill.작업완료 { background: var(--ok-soft); color: var(--ok); }
     .status-pill.정산완료 { background: var(--done-soft); color: var(--done); }
+    .status-pill.취소,
     .status-pill.예약거절 { background: var(--danger-soft); color: var(--danger); }
 
     .rows {
@@ -1086,8 +1099,10 @@
         <button type="button" class="chip active" data-status="전체">전체</button>
         <button type="button" class="chip" data-status="접수대기">접수대기</button>
         <button type="button" class="chip" data-status="예약확정">예약확정</button>
+        <button type="button" class="chip" data-status="작업중">작업중</button>
         <button type="button" class="chip" data-status="작업완료">작업완료</button>
         <button type="button" class="chip" data-status="정산완료">정산완료</button>
+        <button type="button" class="chip" data-status="취소">취소</button>
         <button type="button" class="chip" data-status="예약거절">예약거절</button>
       </div>
       <div class="chips-scroll" id="branchFilters">
@@ -1216,8 +1231,10 @@
             <select id="fStatus">
               <option value="접수대기">접수대기</option>
               <option value="예약확정">예약확정</option>
+              <option value="작업중">작업중</option>
               <option value="작업완료">작업완료</option>
               <option value="정산완료">정산완료</option>
+              <option value="취소">취소</option>
               <option value="예약거절">예약거절</option>
             </select>
           </label>
@@ -1314,7 +1331,7 @@
   </div>
   <script>
 const GAS = "https://script.google.com/macros/s/AKfycbyycwRgpvfp0HW847sUDfIOk-ifhSQQjsFOOKSwkGiP9WPA5T_F7gRESuH8apNm_Vnf3g/exec";
-const STATUS_ORDER = ["접수대기", "예약확정", "작업완료", "정산완료", "예약거절"];
+const STATUS_ORDER = ["접수대기", "예약확정", "작업중", "작업완료", "정산완료", "취소", "예약거절"];
 const BRANCH_ORDER = ["대치점", "작전점", "덕소점"];
 
 const BRANCH_LINKS = {
@@ -1624,9 +1641,9 @@ function render() {
     return true;
   });
 
-  const upcomingCount = all.filter(b => b.status === "예약확정" || b.status === "접수대기").length;
+  const upcomingCount = all.filter(b => b.status === "예약확정" || b.status === "접수대기" || b.status === "작업중").length;
   const doneCount = all.filter(b => b.status === "작업완료" || b.status === "정산완료").length;
-  const totalMan = filtered.filter(b => b.status !== "예약거절").reduce((acc, b) => acc + parsePriceMan(b.price), 0);
+  const totalMan = filtered.filter(b => b.status !== "예약거절" && b.status !== "취소").reduce((acc, b) => acc + parsePriceMan(b.price), 0);
 
   document.getElementById("statUpcoming").textContent = `${upcomingCount}건`;
   document.getElementById("statDone").textContent = `${doneCount}건`;
@@ -1786,7 +1803,7 @@ function renderCalendar(items) {
     const dayItems = byDay.get(d) || [];
     let badgeHtml = "";
     if (dayItems.length > 0) {
-      const hasActive = dayItems.some(x => x.status === "예약확정" || x.status === "접수대기");
+      const hasActive = dayItems.some(x => x.status === "예약확정" || x.status === "접수대기" || x.status === "작업중");
       badgeHtml = `<div class="cal-dots"><span class="cal-pill ${hasActive ? "" : "done"}">${dayItems.length}건</span></div>`;
     }
     cells.push(`
