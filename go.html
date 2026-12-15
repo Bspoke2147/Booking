@@ -31,7 +31,7 @@
       display: block;
       width: 100%;
       box-sizing: border-box;
-      padding: 13px 16px;
+      padding: 14px 16px;
       border-radius: 12px;
       font-size: 15px;
       font-weight: 700;
@@ -39,14 +39,16 @@
       margin-bottom: 10px;
     }
     .btn-tmap { background: #0284c7; color: #fff; }
+    .btn-tmap2 { background: #334155; color: #e2e8f0; font-size: 13.5px; }
     .btn-kakao { background: #fee500; color: #191919; }
   </style>
 </head>
 <body>
   <div class="box">
-    <h1 id="destTitle">티맵 길안내 연결 중...</h1>
+    <h1 id="destTitle">아래 버튼을 눌러 길안내를 시작하세요</h1>
     <p id="destAddr"></p>
-    <a class="btn btn-tmap" id="tmapBtn" href="#">🧭 티맵 앱 바로 열기</a>
+    <a class="btn btn-tmap" id="intentBtn" href="#">🧭 티맵 앱 바로 열기</a>
+    <a class="btn btn-tmap2" id="tmapBtn" href="#">티맵이 안 열리면 여기 누르기 (직접 스킴)</a>
     <a class="btn btn-kakao" id="kakaoBtn" href="#">🗺️ 카카오맵으로 열기</a>
   </div>
   <script>
@@ -58,13 +60,13 @@
 
     if (lon && lat) {
       const encodedName = encodeURIComponent(name);
-      const tmapUrl = `tmap://route?referrer=com.skt.Tmap&goalx=${encodeURIComponent(lon)}&goaly=${encodeURIComponent(lat)}&goalname=${encodedName}`;
+      const q = `goalx=${encodeURIComponent(lon)}&goaly=${encodeURIComponent(lat)}&goalname=${encodedName}`;
+      const intentUrl = `intent://route?${q}#Intent;scheme=tmap;package=com.skt.tmap.ku;end`;
+      const tmapUrl = `tmap://route?${q}`;
       const kakaoUrl = `https://map.kakao.com/link/to/${encodedName},${encodeURIComponent(lat)},${encodeURIComponent(lon)}`;
+      document.getElementById("intentBtn").href = intentUrl;
       document.getElementById("tmapBtn").href = tmapUrl;
       document.getElementById("kakaoBtn").href = kakaoUrl;
-      setTimeout(() => {
-        window.location.href = tmapUrl;
-      }, 150);
     } else {
       document.getElementById("destTitle").textContent = "목적지 좌표가 없습니다";
     }
