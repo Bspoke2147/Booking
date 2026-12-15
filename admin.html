@@ -1564,6 +1564,12 @@ async function syncFromSheet(silent, force) {
     const prevIds = new Set(BOOKINGS.map(b => b.id));
     const data = await apiGet({ action: "list" });
     if (!data.ok) {
+      if (data.locked) {
+        localStorage.removeItem("bespoke_pin");
+        PIN = "";
+        showLock("비밀번호 3회 오류로 잠겼습니다. 관리자에게 문의하세요.", true);
+        return;
+      }
       if (String(data.error || "").includes("PIN")) {
         localStorage.removeItem("bespoke_pin");
         PIN = "";
@@ -1614,15 +1620,32 @@ async function pushDelete(id) {
 
 /* ---------- 잠금 화면 ---------- */
 
-function showLock(msg) {
+function showLock(msg, isLocked) {
   document.getElementById("lockScreen").classList.remove("hidden");
   document.getElementById("appShell").classList.add("hidden");
   const err = document.getElementById("pinError");
   err.textContent = msg || "";
   err.style.display = msg ? "block" : "none";
   const input = document.getElementById("pinInput");
+  const btn = document.getElementById("pinBtn");
   input.value = "";
-  setTimeout(() => input.focus(), 120);
+  if (isLocked) {
+    localStorage.setItem("bespoke_locked", "1");
+    input.disabled = true;
+    btn.disabled = true;
+    btn.textContent = "잠금됨";
+  } else if (localStorage.getItem("bespoke_locked") === "1") {
+    input.disabled = true;
+    btn.disabled = true;
+    btn.textContent = "잠금됨";
+    err.textContent = "비밀번호 3회 오류로 잠겼습니다. 관리자에게 문의하세요.";
+    err.style.display = "block";
+  } else {
+    input.disabled = false;
+    btn.disabled = false;
+    btn.textContent = "열기";
+    setTimeout(() => input.focus(), 120);
+  }
 }
 
 function showApp() {
@@ -1631,6 +1654,10 @@ function showApp() {
 }
 
 async function unlock() {
+  if (localStorage.getItem("bespoke_locked") === "1") {
+    showLock("비밀번호 3회 오류로 잠겼습니다. 관리자에게 문의하세요.", true);
+    return;
+  }
   const input = document.getElementById("pinInput");
   const pin = input.value.replace(/[^0-9]/g, "");
   if (pin.length < 4) {
@@ -1641,11 +1668,16 @@ async function unlock() {
   btn.disabled = true;
   btn.textContent = "확인 중...";
   try {
-    const data = await apiGet({ action: "list" }, pin);
+    const data = await apiGet({ action: "list", manual: "1" }, pin);
     if (!data.ok) {
-      showLock(data.error || "PIN이 올바르지 않습니다.");
+      if (data.locked) {
+        showLock("비밀번호 3회 오류로 잠겼습니다. 관리자에게 알림이 전송되었습니다.", true);
+      } else {
+        showLock(data.error || "PIN이 올바르지 않습니다.");
+      }
       return;
     }
+    localStorage.removeItem("bespoke_locked");
     PIN = pin;
     localStorage.setItem("bespoke_pin", PIN);
     BOOKINGS = (data.bookings || []).map(normalizeBooking);
