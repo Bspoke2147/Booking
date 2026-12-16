@@ -1672,6 +1672,12 @@ function applyBranchPermissions(data) {
   if (sheetBtn) {
     sheetBtn.style.display = (IS_MASTER && SHEET_URL) ? "inline-flex" : "none";
   }
+  const boardTitle = IS_MASTER
+    ? "비스포크 관리자"
+    : (ALLOWED_BRANCHES.length === 1 ? `비스포크 ${ALLOWED_BRANCHES[0]}` : "비스포크 예약판");
+  const brandTitleEl = document.querySelector(".brand-title");
+  if (brandTitleEl) brandTitleEl.textContent = boardTitle;
+  document.title = boardTitle;
 }
 
 async function syncFromSheet(silent, force) {
