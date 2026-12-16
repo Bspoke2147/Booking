@@ -2127,21 +2127,22 @@ function render() {
     });
   } else {
     calSection.style.display = "none";
-    const nowMs = Date.now();
-    displayList = displayList.slice().sort((a, b) => {
-      const ta = parseBookingTimestamp(a.datetime);
-      const tb = parseBookingTimestamp(b.datetime);
-      if (ta === null && tb === null) return 0;
-      if (ta === null) return 1;
-      if (tb === null) return -1;
-      const aFuture = ta >= nowMs;
-      const bFuture = tb >= nowMs;
-      if (aFuture && !bFuture) return -1;
-      if (!aFuture && bFuture) return 1;
-      if (aFuture && bFuture) return ta - tb;
-      return tb - ta;
-    });
   }
+
+  const nowMs = Date.now();
+  displayList = displayList.slice().sort((a, b) => {
+    const ta = parseBookingTimestamp(a.datetime);
+    const tb = parseBookingTimestamp(b.datetime);
+    if (ta === null && tb === null) return 0;
+    if (ta === null) return 1;
+    if (tb === null) return -1;
+    const aFuture = ta >= nowMs;
+    const bFuture = tb >= nowMs;
+    if (aFuture && !bFuture) return -1;
+    if (!aFuture && bFuture) return 1;
+    if (aFuture && bFuture) return ta - tb;
+    return tb - ta;
+  });
 
   const listEl = document.getElementById("bookingList");
   if (displayList.length === 0) {
