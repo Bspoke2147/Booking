@@ -1635,15 +1635,17 @@ function parseBookingTimestamp(datetimeStr) {
   let hour = 0;
   let minute = 0;
   const hmKor = s.match(/(오전|오후)?\s*(\d{1,2})\s*시(?:\s*(\d{1,2})\s*분)?/);
-  const hmCol = s.match(/(\d{1,2}):(\d{2})/);
+  const hmCol = s.match(/(오전|오후)?\s*(\d{1,2}):(\d{2})/);
   if (hmKor) {
     hour = parseInt(hmKor[2], 10);
     minute = hmKor[3] ? parseInt(hmKor[3], 10) : 0;
     if (hmKor[1] === "오후" && hour < 12) hour += 12;
     if (hmKor[1] === "오전" && hour === 12) hour = 0;
   } else if (hmCol) {
-    hour = parseInt(hmCol[1], 10);
-    minute = parseInt(hmCol[2], 10);
+    hour = parseInt(hmCol[2], 10);
+    minute = parseInt(hmCol[3], 10);
+    if (hmCol[1] === "오후" && hour < 12) hour += 12;
+    if (hmCol[1] === "오전" && hour === 12) hour = 0;
   }
   return new Date(year, md.m - 1, md.d, hour, minute, 0, 0).getTime();
 }
