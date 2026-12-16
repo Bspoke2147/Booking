@@ -1613,6 +1613,7 @@ function normalizeBooking(b) {
     note: b.note || "요청 없음",
     status: b.status || "예약확정",
     photos: Array.isArray(b.photos) ? b.photos.filter(Boolean) : [],
+    workPhotos: Array.isArray(b.workPhotos) ? b.workPhotos.filter(Boolean) : [],
     createdAt: b.createdAt || "",
     updatedAt: b.updatedAt || ""
   };
@@ -2085,7 +2086,7 @@ function render() {
 
         ${b.photos.length ? `
           <div class="photo-strip">
-            ${b.photos.map((fid, idx) => `<img class="photo-thumb" data-photo-id="${esc(fid)}" alt="첨부 사진 ${idx + 1}" data-action="view-photo" data-photo-idx="${idx}" />`).join("")}
+            ${b.photos.map((fid, idx) => `<img class="photo-thumb" data-photo-id="${esc(fid)}" alt="고객 사진 ${idx + 1}" data-action="view-photo" data-photo-idx="${idx}" />`).join("")}
           </div>
         ` : ""}
 
@@ -2093,6 +2094,12 @@ function render() {
           <span class="price-main">💰 ${esc(b.price)}</span>
           <span class="deposit-note">${esc(b.deposit || "예약금 생략")}</span>
         </div>
+
+        ${b.workPhotos.length ? `
+          <div class="photo-strip">
+            ${b.workPhotos.map((fid, idx) => `<img class="photo-thumb" data-photo-id="${esc(fid)}" alt="작업사진 ${idx + 1}" data-action="view-work-photo" data-photo-idx="${idx}" />`).join("")}
+          </div>
+        ` : ""}
 
         ${b.status === "접수대기" && !isConfirming ? `
           <div class="decision-bar">
@@ -2117,7 +2124,7 @@ function render() {
             <button type="button" data-action="nav">🧭 길안내</button>
             <button type="button" class="btn-ghost" data-action="edit">수정</button>
             <button type="button" class="btn-ghost" data-action="ask-del">삭제</button>
-            <button type="button" class="btn-photo" data-action="work-photos">📷 작업사진${b.photos.length ? ` (${b.photos.length}/20)` : ""}</button>
+            <button type="button" class="btn-photo" data-action="work-photos">📷 작업사진${b.workPhotos.length ? ` (${b.workPhotos.length}/20)` : ""}</button>
           </div>
         `}
       </article>
@@ -2439,7 +2446,7 @@ function renderWorkPhotoGrid() {
     gridEl.innerHTML = "";
     return;
   }
-  const photos = Array.isArray(item.photos) ? item.photos : [];
+  const photos = Array.isArray(item.workPhotos) ? item.workPhotos : [];
   metaEl.textContent = `${item.branch || ""} · ${item.datetime || ""} — ${photos.length} / ${MAX_PHOTOS_PER_CARD}장 보관 중`;
   if (!photos.length) {
     gridEl.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:24px 8px;color:var(--muted);font-size:13px;">아직 등록된 작업사진이 없어요.<br/>위 '카메라 촬영' 버튼으로 바로 찍어 남길 수 있어요.</div>`;
@@ -2562,7 +2569,7 @@ async function handleWorkPhotoFiles(fileList) {
     if (rawFiles.length) showToast("이미지 파일만 추가할 수 있어요");
     return;
   }
-  const current = Array.isArray(item.photos) ? item.photos.slice() : [];
+  const current = Array.isArray(item.workPhotos) ? item.workPhotos.slice() : [];
   const remain = MAX_PHOTOS_PER_CARD - current.length;
   if (remain <= 0) {
     showToast(`한 카드당 최대 ${MAX_PHOTOS_PER_CARD}장까지 보관할 수 있어요`);
@@ -2582,15 +2589,15 @@ async function handleWorkPhotoFiles(fileList) {
       showToast(`사진 저장 중 (${i + 1}/${picked.length})...`);
       const dataUrl = await compressImageToDataUrl(picked[i], 1280, 0.78);
       const nextPhotos = working.concat([dataUrl]);
-      const payload = Object.assign({}, item, { photos: nextPhotos });
+      const payload = Object.assign({}, item, { workPhotos: nextPhotos });
       const res = await pushBooking(payload);
-      const savedIds = Array.isArray(res.photos) ? res.photos : working;
+      const savedIds = Array.isArray(res.workPhotos) ? res.workPhotos : working;
       const newFid = savedIds[savedIds.length - 1];
       if (newFid && !photoCache[newFid]) {
         photoCache[newFid] = dataUrl;
       }
       working = savedIds;
-      item.photos = working;
+      item.workPhotos = working;
       upsertLocal(item);
       renderWorkPhotoGrid();
       render();
@@ -2611,7 +2618,7 @@ document.getElementById("workPhotoModal").addEventListener("click", e => {
 });
 document.getElementById("workCamBtn").addEventListener("click", () => {
   const item = getActiveWorkPhotoItem();
-  if (item && (item.photos || []).length >= MAX_PHOTOS_PER_CARD) {
+  if (item && (item.workPhotos || []).length >= MAX_PHOTOS_PER_CARD) {
     showToast(`한 카드당 최대 ${MAX_PHOTOS_PER_CARD}장까지 보관할 수 있어요`);
     return;
   }
@@ -2621,7 +2628,7 @@ document.getElementById("workCamBtn").addEventListener("click", () => {
 });
 document.getElementById("workGalleryBtn").addEventListener("click", () => {
   const item = getActiveWorkPhotoItem();
-  if (item && (item.photos || []).length >= MAX_PHOTOS_PER_CARD) {
+  if (item && (item.workPhotos || []).length >= MAX_PHOTOS_PER_CARD) {
     showToast(`한 카드당 최대 ${MAX_PHOTOS_PER_CARD}장까지 보관할 수 있어요`);
     return;
   }
@@ -2637,17 +2644,17 @@ document.getElementById("workPhotoGrid").addEventListener("click", async e => {
     const item = getActiveWorkPhotoItem();
     if (!item) return;
     const idx = Number(delBtn.dataset.delIdx);
-    const prev = (item.photos || []).slice();
+    const prev = (item.workPhotos || []).slice();
     const next = prev.filter((_, i) => i !== idx);
-    item.photos = next;
+    item.workPhotos = next;
     renderWorkPhotoGrid();
     render();
     try {
-      await pushBooking(Object.assign({}, item, { photos: next }));
+      await pushBooking(Object.assign({}, item, { workPhotos: next }));
       showToast("사진을 삭제했어요");
       syncFromSheet(true, true);
     } catch (err) {
-      item.photos = prev;
+      item.workPhotos = prev;
       renderWorkPhotoGrid();
       render();
       showToast("사진 삭제 실패: " + (err.message || err));
@@ -2740,9 +2747,10 @@ document.getElementById("bookingList").addEventListener("click", async e => {
       render();
       showToast("저장 실패: " + err.message);
     }
-  } else if (action === "view-photo") {
+  } else if (action === "view-photo" || action === "view-work-photo") {
     const idx = Number(btn.dataset.photoIdx || 0);
-    const fid = item.photos[idx];
+    const list = action === "view-work-photo" ? (item.workPhotos || []) : (item.photos || []);
+    const fid = list[idx];
     if (fid) {
       if (!photoCache[fid] || photoCache[fid] === "loading") {
         await loadPhoto(fid, null);
