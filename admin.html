@@ -393,6 +393,48 @@
       .badge.ch-네이버예약 { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
     }
 
+    .inline-select {
+      width: auto !important;
+      max-width: max-content;
+      border: none !important;
+      appearance: none;
+      -webkit-appearance: none;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .pay-select {
+      width: auto !important;
+      max-width: max-content;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 3px 7px;
+      font-size: 13px;
+      font-weight: 700;
+      font-family: inherit;
+      cursor: pointer;
+      appearance: none;
+      -webkit-appearance: none;
+      margin-right: 4px;
+    }
+    .deposit-select {
+      width: auto !important;
+      max-width: max-content;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      appearance: none;
+      -webkit-appearance: none;
+      text-align: center;
+      text-align-last: center;
+    }
     .status-pill {
       width: auto !important;
       max-width: max-content;
@@ -1565,18 +1607,40 @@ function parsePriceMan(text) {
   return n >= 10000 ? Math.round(n / 10000) : n;
 }
 
+const PAYMENT_OPTIONS = [
+  { value: "", label: "💰 미정" },
+  { value: "현금", label: "💵 현금" },
+  { value: "카드", label: "💳 카드" },
+  { value: "계산서", label: "🧾 계산서" },
+  { value: "계좌이체", label: "🏦 계좌이체" }
+];
+const DEPOSIT_OPTIONS = ["예약금 생략", "예약금 2만원", "예약금 확인중"];
+
 function splitNoteAndReason(rawNote) {
-  const txt = String(rawNote || "");
-  const m = txt.match(/\s*\[사유:\s*([^\]]*)\]\s*$/);
-  if (!m) return { baseNote: txt || "요청 없음", reason: "" };
-  const base = txt.slice(0, m.index).trim() || "요청 없음";
-  return { baseNote: base, reason: m[1].trim() };
+  let txt = String(rawNote || "");
+  let reason = "";
+  let payMethod = "";
+  const rm = txt.match(/\s*\[사유:\s*([^\]]*)\]\s*/);
+  if (rm) {
+    reason = rm[1].trim();
+    txt = (txt.slice(0, rm.index) + " " + txt.slice(rm.index + rm[0].length)).trim();
+  }
+  const pm = txt.match(/\s*\[결제:\s*([^\]]*)\]\s*/);
+  if (pm) {
+    payMethod = pm[1].trim();
+    txt = (txt.slice(0, pm.index) + " " + txt.slice(pm.index + pm[0].length)).trim();
+  }
+  return { baseNote: txt.trim() || "요청 없음", reason, payMethod };
 }
 
-function combineNoteAndReason(baseNote, reason) {
+function combineNoteAndReason(baseNote, reason, payMethod) {
   const cleanBase = String(baseNote || "").trim() || "요청 없음";
+  const cleanPay = String(payMethod || "").replace(/[\[\]]/g, "").trim();
   const cleanReason = String(reason || "").replace(/[\[\]]/g, "").trim();
-  return cleanReason ? `${cleanBase} [사유: ${cleanReason}]` : cleanBase;
+  let res = cleanBase;
+  if (cleanPay) res += ` [결제: ${cleanPay}]`;
+  if (cleanReason) res += ` [사유: ${cleanReason}]`;
+  return res;
 }
 
 function formatCreatedAt(iso) {
@@ -2050,7 +2114,10 @@ function render() {
     const isConfirming = confirmDeleteId === b.id;
     const eta = etaCache[b.id];
     const createdText = formatCreatedAt(b.createdAt);
-    const { baseNote, reason } = splitNoteAndReason(b.note);
+    const { baseNote, reason, payMethod } = splitNoteAndReason(b.note);
+    const branchChoices = ALLOWED_BRANCHES.includes(b.branch) ? ALLOWED_BRANCHES : [b.branch, ...ALLOWED_BRANCHES];
+    const currentDep = b.deposit || "예약금 생략";
+    const depChoices = DEPOSIT_OPTIONS.includes(currentDep) ? DEPOSIT_OPTIONS : [currentDep, ...DEPOSIT_OPTIONS];
     const isCancelledOrRejected = b.status === "취소" || b.status === "예약거절";
     return `
       <article class="card status-${esc(b.status)}" data-id="${esc(b.id)}">
@@ -2059,7 +2126,9 @@ function render() {
             <div class="card-when">${esc(b.datetime)}</div>
             ${createdText ? `<div class="created-at">🕒 접수 ${esc(createdText)}</div>` : ""}
             <div class="badges">
-              <button type="button" class="badge branch" data-action="cycle-branch" style="border:none;" title="눌러서 지점 변경">${esc(b.branch)}</button>
+              <select class="badge branch inline-select" data-action="change-branch" aria-label="점포 변경">
+                ${branchChoices.map(br => `<option value="${esc(br)}" ${b.branch === br ? "selected" : ""}>${esc(br)}</option>`).join("")}
+              </select>
               <span class="badge ch-${esc(b.channel)}">${esc(b.channel)}</span>
               <span class="badge">${esc(b.service || "스탠다드")}</span>
             </div>
@@ -2097,8 +2166,15 @@ function render() {
         ` : ""}
 
         <div class="price-line">
-          <span class="price-main">💰 ${esc(b.price)}</span>
-          <span class="deposit-note">${esc(b.deposit || "예약금 생략")}</span>
+          <span class="price-main" style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
+            <select class="pay-select" data-action="change-payment" aria-label="결제방식 변경">
+              ${PAYMENT_OPTIONS.map(p => `<option value="${esc(p.value)}" ${payMethod === p.value ? "selected" : ""}>${esc(p.label)}</option>`).join("")}
+            </select>
+            <span>${esc(b.price)}</span>
+          </span>
+          <select class="deposit-select" data-action="change-deposit" aria-label="예약금 상태 변경">
+            ${depChoices.map(d => `<option value="${esc(d)}" ${currentDep === d ? "selected" : ""}>${esc(d)}</option>`).join("")}
+          </select>
         </div>
 
         ${b.workPhotos.length ? `
@@ -2692,9 +2768,9 @@ document.getElementById("bookingList").addEventListener("click", async e => {
   if (action === "save-reason") {
     const input = card.querySelector(".reason-input");
     const newReason = input ? input.value : "";
-    const { baseNote } = splitNoteAndReason(item.note);
+    const { baseNote, payMethod } = splitNoteAndReason(item.note);
     const prevNote = item.note;
-    item.note = combineNoteAndReason(baseNote, newReason);
+    item.note = combineNoteAndReason(baseNote, newReason, payMethod);
     try {
       await pushBooking(item);
       upsertLocal(item);
@@ -2864,26 +2940,77 @@ function toggleReasonWrap() {
 document.getElementById("fStatus").addEventListener("change", toggleReasonWrap);
 
 document.getElementById("bookingList").addEventListener("change", async e => {
-  const sel = e.target.closest('[data-action="change-status"]');
+  const sel = e.target.closest("[data-action]");
   if (!sel) return;
+  const action = sel.dataset.action;
+  if (!["change-status", "change-branch", "change-payment", "change-deposit"].includes(action)) return;
   const card = sel.closest(".card");
   const id = card?.dataset.id;
   if (!id) return;
   const item = BOOKINGS.find(x => x.id === id);
   if (!item) return;
-  const prev = item.status;
-  item.status = sel.value;
-  render();
-  try {
-    await pushBooking(item);
-    upsertLocal(item);
-    showToast(`상태: ${item.status}`);
+
+  if (action === "change-status") {
+    const prev = item.status;
+    item.status = sel.value;
     render();
-    syncFromSheet(true, true);
-  } catch (err) {
-    item.status = prev;
+    try {
+      await pushBooking(item);
+      upsertLocal(item);
+      showToast(`상태: ${item.status}`);
+      render();
+      syncFromSheet(true, true);
+    } catch (err) {
+      item.status = prev;
+      render();
+      showToast("저장 실패: " + err.message);
+    }
+  } else if (action === "change-branch") {
+    const prev = item.branch;
+    item.branch = sel.value;
     render();
-    showToast("저장 실패: " + err.message);
+    try {
+      await pushBooking(item);
+      upsertLocal(item);
+      showToast(`점포: ${item.branch}`);
+      render();
+      syncFromSheet(true, true);
+    } catch (err) {
+      item.branch = prev;
+      render();
+      showToast("저장 실패: " + err.message);
+    }
+  } else if (action === "change-payment") {
+    const prevNote = item.note;
+    const { baseNote, reason } = splitNoteAndReason(item.note);
+    item.note = combineNoteAndReason(baseNote, reason, sel.value);
+    render();
+    try {
+      await pushBooking(item);
+      upsertLocal(item);
+      showToast(sel.value ? `결제: ${sel.value}` : "결제방식 초기화");
+      render();
+      syncFromSheet(true, true);
+    } catch (err) {
+      item.note = prevNote;
+      render();
+      showToast("저장 실패: " + err.message);
+    }
+  } else if (action === "change-deposit") {
+    const prev = item.deposit;
+    item.deposit = sel.value;
+    render();
+    try {
+      await pushBooking(item);
+      upsertLocal(item);
+      showToast(item.deposit);
+      render();
+      syncFromSheet(true, true);
+    } catch (err) {
+      item.deposit = prev;
+      render();
+      showToast("저장 실패: " + err.message);
+    }
   }
 });
 
@@ -2926,7 +3053,11 @@ document.getElementById("bookingForm").addEventListener("submit", async e => {
     price: document.getElementById("fPrice").value.trim(),
     deposit: document.getElementById("fDeposit").value.trim() || "예약금 생략",
     parking: document.getElementById("fParking").value.trim() || "작업차량 주차불가 시 주차비용 청구",
-    note: combineNoteAndReason(document.getElementById("fNote").value, (document.getElementById("fStatus").value === "취소" || document.getElementById("fStatus").value === "예약거절") ? document.getElementById("fReason").value : ""),
+    note: combineNoteAndReason(
+      document.getElementById("fNote").value,
+      (document.getElementById("fStatus").value === "취소" || document.getElementById("fStatus").value === "예약거절") ? document.getElementById("fReason").value : "",
+      (BOOKINGS.find(x => x.id === id) ? splitNoteAndReason(BOOKINGS.find(x => x.id === id).note).payMethod : "")
+    ),
     status: document.getElementById("fStatus").value,
     photos: editingPhotos
   };
