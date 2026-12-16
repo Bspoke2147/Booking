@@ -1457,7 +1457,7 @@
         <button type="button" class="work-photo-btn gallery" id="workGalleryBtn">🖼️ 갤러리 추가</button>
       </div>
       <input type="file" id="workCamInput" accept="image/*" capture="environment" style="display:none" />
-      <input type="file" id="workGalleryInput" accept="image/*" multiple style="display:none" />
+      <input type="file" id="workGalleryInput" accept="image/*,.heic,.heif" multiple style="display:none" />
       <div class="work-photo-meta" id="workPhotoMeta">최대 20장까지 보관할 수 있어요.</div>
       <div class="work-photo-grid" id="workPhotoGrid"></div>
     </div>
@@ -2472,13 +2472,40 @@ function closeWorkPhotoModal() {
   activeWorkPhotoId = null;
 }
 
-function compressImageToDataUrl(file, maxDim, quality) {
+function isHeicFile(file) {
+  const t = String((file && file.type) || "").toLowerCase();
+  const n = String((file && file.name) || "").toLowerCase();
+  return t === "image/heic" || t === "image/heif" || /\.(heic|heif)$/.test(n);
+}
+
+let heic2anyPromise = null;
+function ensureHeic2Any() {
+  if (window.heic2any) return Promise.resolve(window.heic2any);
+  if (!heic2anyPromise) {
+    heic2anyPromise = new Promise((resolve, reject) => {
+      const s = document.createElement("script");
+      s.src = "https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js";
+      s.onload = () => window.heic2any ? resolve(window.heic2any) : reject(new Error("HEIC 변환기 로드 실패"));
+      s.onerror = () => reject(new Error("HEIC 변환기를 불러오지 못했어요"));
+      document.head.appendChild(s);
+    });
+  }
+  return heic2anyPromise;
+}
+
+async function convertHeicBlob(file) {
+  const heic2any = await ensureHeic2Any();
+  const out = await heic2any({ blob: file, toType: "image/jpeg", quality: 0.86 });
+  return Array.isArray(out) ? out[0] : out;
+}
+
+function blobToResizedJpeg(blob, maxDim, quality) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error("파일을 읽지 못했어요"));
     reader.onload = () => {
       const img = new Image();
-      img.onerror = () => reject(new Error(`이미지를 열지 못했어요 (${file.type || file.name || "형식 미지원"})`));
+      img.onerror = () => reject(new Error("이미지를 열지 못했어요"));
       img.onload = () => {
         let w = img.width;
         let h = img.height;
@@ -2500,8 +2527,25 @@ function compressImageToDataUrl(file, maxDim, quality) {
       };
       img.src = reader.result;
     };
-    reader.readAsDataURL(file);
+    reader.readAsDataURL(blob);
   });
+}
+
+async function compressImageToDataUrl(file, maxDim, quality) {
+  if (isHeicFile(file)) {
+    const jpegBlob = await convertHeicBlob(file);
+    return blobToResizedJpeg(jpegBlob, maxDim, quality);
+  }
+  try {
+    return await blobToResizedJpeg(file, maxDim, quality);
+  } catch (err) {
+    try {
+      const jpegBlob = await convertHeicBlob(file);
+      return await blobToResizedJpeg(jpegBlob, maxDim, quality);
+    } catch (_) {
+      throw new Error(`이미지를 열지 못했어요 (${file.type || file.name || "형식 미지원"})`);
+    }
+  }
 }
 
 async function handleWorkPhotoFiles(fileList) {
