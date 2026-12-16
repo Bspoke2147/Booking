@@ -1538,8 +1538,12 @@
       </div>
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
         <button type="button" class="chip active" id="payModeAllBtn" data-pay-mode="all">전체</button>
+        <button type="button" class="chip" id="payModeDayBtn" data-pay-mode="day">일별</button>
+        <button type="button" class="chip" id="payModeWeekBtn" data-pay-mode="week">주별</button>
         <button type="button" class="chip" id="payModeMonthBtn" data-pay-mode="month">월별</button>
         <button type="button" class="chip" id="payModeYearBtn" data-pay-mode="year">년별</button>
+        <input type="date" id="paySummaryDayInput" style="display:none;width:auto;padding:4px 8px;border-radius:8px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font-size:12px;font-weight:700;" />
+        <select id="paySummaryWeekSelect" style="display:none;width:auto;padding:5px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font-size:12px;font-weight:700;"></select>
         <select id="paySummaryMonthSelect" style="display:none;width:auto;padding:5px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font-size:12px;font-weight:700;"></select>
         <select id="paySummaryYearSelect" style="display:none;width:auto;padding:5px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font-size:12px;font-weight:700;"></select>
       </div>
@@ -2764,12 +2768,34 @@ document.getElementById("workPhotoModal").addEventListener("click", e => {
 
 let paySummaryMode = "all";
 
+function getWeekMondayKey(dateObj) {
+  const d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+  const day = d.getDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  d.setDate(d.getDate() + diff);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function formatWeekLabel(monKey, curMonKey) {
+  const [y, m, d] = monKey.split("-").map(Number);
+  const start = new Date(y, m - 1, d);
+  const end = new Date(y, m - 1, d + 6);
+  const sStr = `${start.getMonth() + 1}.${start.getDate()}(월)`;
+  const eStr = `${end.getMonth() + 1}.${end.getDate()}(일)`;
+  return monKey === curMonKey ? `${sStr}~${eStr} (이번주)` : `${sStr}~${eStr}`;
+}
+
 function populatePaySummaryPickers() {
   const now = new Date();
   const curY = now.getFullYear();
   const curM = now.getMonth() + 1;
+  const curD = String(now.getDate()).padStart(2, "0");
+  const curDayKey = `${curY}-${String(curM).padStart(2, "0")}-${curD}`;
+  const curWeekKey = getWeekMondayKey(now);
+
   const yearSet = new Set([curY]);
   const monthSet = new Set([`${curY}-${String(curM).padStart(2, "0")}`]);
+  const weekSet = new Set([curWeekKey]);
 
   for (const b of BOOKINGS) {
     const ts = parseBookingTimestamp(b.datetime);
@@ -2779,10 +2805,20 @@ function populatePaySummaryPickers() {
     const m = String(d.getMonth() + 1).padStart(2, "0");
     yearSet.add(y);
     monthSet.add(`${y}-${m}`);
+    weekSet.add(getWeekMondayKey(d));
   }
 
   const years = Array.from(yearSet).sort((a, b) => b - a);
   const months = Array.from(monthSet).sort((a, b) => b.localeCompare(a));
+  const weeks = Array.from(weekSet).sort((a, b) => b.localeCompare(a));
+
+  const dInput = document.getElementById("paySummaryDayInput");
+  if (!dInput.value) dInput.value = curDayKey;
+
+  const wSel = document.getElementById("paySummaryWeekSelect");
+  const prevW = wSel.value;
+  wSel.innerHTML = weeks.map(wk => `<option value="${wk}">${formatWeekLabel(wk, curWeekKey)}</option>`).join("");
+  wSel.value = weeks.includes(prevW) ? prevW : curWeekKey;
 
   const ySel = document.getElementById("paySummaryYearSelect");
   const prevY = ySel.value;
@@ -2803,8 +2839,12 @@ function renderPaySummaryModal() {
   document.querySelectorAll("[data-pay-mode]").forEach(btn => {
     btn.classList.toggle("active", btn.dataset.payMode === paySummaryMode);
   });
+  const dInput = document.getElementById("paySummaryDayInput");
+  const wSel = document.getElementById("paySummaryWeekSelect");
   const mSel = document.getElementById("paySummaryMonthSelect");
   const ySel = document.getElementById("paySummaryYearSelect");
+  dInput.style.display = paySummaryMode === "day" ? "inline-block" : "none";
+  wSel.style.display = paySummaryMode === "week" ? "inline-block" : "none";
   mSel.style.display = paySummaryMode === "month" ? "inline-block" : "none";
   ySel.style.display = paySummaryMode === "year" ? "inline-block" : "none";
 
@@ -2819,6 +2859,9 @@ function renderPaySummaryModal() {
       const d = new Date(ts);
       const y = d.getFullYear();
       const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      if (paySummaryMode === "day" && `${y}-${m}-${day}` !== dInput.value) return false;
+      if (paySummaryMode === "week" && getWeekMondayKey(d) !== wSel.value) return false;
       if (paySummaryMode === "year" && String(y) !== ySel.value) return false;
       if (paySummaryMode === "month" && `${y}-${m}` !== mSel.value) return false;
     }
@@ -2843,9 +2886,11 @@ function renderPaySummaryModal() {
   const totalCount = groups.reduce((s, g) => s + g.count, 0);
   const totalAmount = groups.reduce((s, g) => s + g.amount, 0);
   const branchLabel = filterBranch === "전체" ? "전지점" : filterBranch;
-  const periodLabel = paySummaryMode === "month"
-    ? mSel.options[mSel.selectedIndex]?.textContent || ""
-    : (paySummaryMode === "year" ? ySel.options[ySel.selectedIndex]?.textContent || "" : "전체 기간");
+  let periodLabel = "전체 기간";
+  if (paySummaryMode === "day") periodLabel = dInput.value || "";
+  else if (paySummaryMode === "week") periodLabel = wSel.options[wSel.selectedIndex]?.textContent || "";
+  else if (paySummaryMode === "month") periodLabel = mSel.options[mSel.selectedIndex]?.textContent || "";
+  else if (paySummaryMode === "year") periodLabel = ySel.options[ySel.selectedIndex]?.textContent || "";
   document.getElementById("paySummaryFilterDesc").textContent = `${branchLabel} · ${filterStatus} · ${periodLabel} (취소·거절 제외)`;
 
   document.getElementById("paySummaryRows").innerHTML = groups.map(g => `
@@ -2877,6 +2922,8 @@ document.querySelectorAll("[data-pay-mode]").forEach(btn => {
     renderPaySummaryModal();
   });
 });
+document.getElementById("paySummaryDayInput").addEventListener("change", renderPaySummaryModal);
+document.getElementById("paySummaryWeekSelect").addEventListener("change", renderPaySummaryModal);
 document.getElementById("paySummaryMonthSelect").addEventListener("change", renderPaySummaryModal);
 document.getElementById("paySummaryYearSelect").addEventListener("change", renderPaySummaryModal);
 
