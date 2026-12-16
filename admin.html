@@ -2465,7 +2465,7 @@ function compressImageToDataUrl(file, maxDim, quality) {
     reader.onerror = () => reject(new Error("파일을 읽지 못했어요"));
     reader.onload = () => {
       const img = new Image();
-      img.onerror = () => reject(new Error("이미지를 열지 못했어요"));
+      img.onerror = () => reject(new Error(`이미지를 열지 못했어요 (${file.type || file.name || "형식 미지원"})`));
       img.onload = () => {
         let w = img.width;
         let h = img.height;
@@ -2494,8 +2494,17 @@ function compressImageToDataUrl(file, maxDim, quality) {
 async function handleWorkPhotoFiles(fileList) {
   const item = getActiveWorkPhotoItem();
   if (!item) return;
-  const files = Array.from(fileList || []).filter(f => f && f.type && f.type.startsWith("image/"));
-  if (!files.length) return;
+  const rawFiles = Array.from(fileList || []);
+  const files = rawFiles.filter(f => {
+    if (!f) return false;
+    if (f.type && f.type.startsWith("image/")) return true;
+    if (!f.type) return true;
+    return /\.(jpe?g|png|webp|gif|heic|heif|bmp)$/i.test(f.name || "");
+  });
+  if (!files.length) {
+    if (rawFiles.length) showToast("이미지 파일만 추가할 수 있어요");
+    return;
+  }
   const current = Array.isArray(item.photos) ? item.photos.slice() : [];
   const remain = MAX_PHOTOS_PER_CARD - current.length;
   if (remain <= 0) {
