@@ -523,6 +523,94 @@
       background: var(--danger-soft);
     }
 
+    .btn-photo {
+      background: rgba(59, 130, 246, 0.14);
+      color: #60a5fa;
+      border: 1px solid rgba(59, 130, 246, 0.28);
+      font-weight: 700;
+    }
+
+    .work-photo-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .work-photo-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 12px 10px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .work-photo-btn.camera {
+      background: var(--accent);
+      color: #fff;
+      border: 1px solid var(--accent);
+    }
+
+    .work-photo-btn.gallery {
+      background: var(--card-2, rgba(255, 255, 255, 0.06));
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .work-photo-meta {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    .work-photo-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      max-height: 46vh;
+      overflow-y: auto;
+    }
+
+    .work-photo-item {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .work-photo-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      cursor: pointer;
+    }
+
+    .work-photo-del {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.72);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      font-size: 12px;
+      line-height: 1;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+
     /* Floating Add Button */
     .fab-bar {
       position: fixed;
@@ -1345,6 +1433,23 @@
     </div>
   </div>
 
+  <div class="modal-backdrop" id="workPhotoModal">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="workPhotoTitle">
+      <div class="modal-head">
+        <h2 class="modal-title" id="workPhotoTitle">📷 작업사진</h2>
+        <button type="button" class="btn-ghost" id="closeWorkPhotoBtn">닫기</button>
+      </div>
+      <div class="work-photo-actions">
+        <button type="button" class="work-photo-btn camera" id="workCamBtn">📷 카메라 촬영</button>
+        <button type="button" class="work-photo-btn gallery" id="workGalleryBtn">🖼️ 갤러리 추가</button>
+      </div>
+      <input type="file" id="workCamInput" accept="image/*" capture="environment" style="display:none" />
+      <input type="file" id="workGalleryInput" accept="image/*" multiple style="display:none" />
+      <div class="work-photo-meta" id="workPhotoMeta">최대 20장까지 보관할 수 있어요.</div>
+      <div class="work-photo-grid" id="workPhotoGrid"></div>
+    </div>
+  </div>
+
   <div class="photo-lightbox" id="photoLightbox">
     <img id="photoLightboxImg" src="" alt="예약 첨부 사진" />
     <button type="button" class="photo-lightbox-close" id="closePhotoLightbox">✕ 닫기</button>
@@ -1999,6 +2104,7 @@ function render() {
             <button type="button" data-action="nav">🧭 길안내</button>
             <button type="button" class="btn-ghost" data-action="edit">수정</button>
             <button type="button" class="btn-ghost" data-action="ask-del">삭제</button>
+            <button type="button" class="btn-photo" data-action="work-photos">📷 작업사진${b.photos.length ? ` (${b.photos.length}/20)` : ""}</button>
           </div>
         `}
       </article>
@@ -2303,6 +2409,196 @@ document.getElementById("photoLightbox").addEventListener("click", e => {
   }
 });
 
+/* ---------- 작업사진 (최대 20장 · 카메라 연동) ---------- */
+
+const MAX_PHOTOS_PER_CARD = 20;
+let activeWorkPhotoId = null;
+
+function getActiveWorkPhotoItem() {
+  return BOOKINGS.find(x => x.id === activeWorkPhotoId) || null;
+}
+
+function renderWorkPhotoGrid() {
+  const item = getActiveWorkPhotoItem();
+  const metaEl = document.getElementById("workPhotoMeta");
+  const gridEl = document.getElementById("workPhotoGrid");
+  if (!item) {
+    gridEl.innerHTML = "";
+    return;
+  }
+  const photos = Array.isArray(item.photos) ? item.photos : [];
+  metaEl.textContent = `${item.branch || ""} · ${item.datetime || ""} — ${photos.length} / ${MAX_PHOTOS_PER_CARD}장 보관 중`;
+  if (!photos.length) {
+    gridEl.innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:24px 8px;color:var(--muted);font-size:13px;">아직 등록된 작업사진이 없어요.<br/>위 '카메라 촬영' 버튼으로 바로 찍어 남길 수 있어요.</div>`;
+    return;
+  }
+  gridEl.innerHTML = photos.map((fid, idx) => `
+    <div class="work-photo-item">
+      <img data-work-fid="${esc(fid)}" data-idx="${idx}" alt="작업사진 ${idx + 1}" />
+      <button type="button" class="work-photo-del" data-del-idx="${idx}" aria-label="사진 삭제">✕</button>
+    </div>
+  `).join("");
+  gridEl.querySelectorAll("img[data-work-fid]").forEach(img => {
+    const fid = img.dataset.workFid;
+    if (photoCache[fid] && photoCache[fid] !== "loading") {
+      img.src = photoCache[fid];
+    } else {
+      loadPhoto(fid, img);
+    }
+  });
+}
+
+function openWorkPhotoModal(item) {
+  activeWorkPhotoId = item.id;
+  renderWorkPhotoGrid();
+  document.getElementById("workPhotoModal").classList.add("open");
+}
+
+function closeWorkPhotoModal() {
+  document.getElementById("workPhotoModal").classList.remove("open");
+  activeWorkPhotoId = null;
+}
+
+function compressImageToDataUrl(file, maxDim, quality) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("파일을 읽지 못했어요"));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("이미지를 열지 못했어요"));
+      img.onload = () => {
+        let w = img.width;
+        let h = img.height;
+        if (w > maxDim || h > maxDim) {
+          if (w >= h) {
+            h = Math.round((h * maxDim) / w);
+            w = maxDim;
+          } else {
+            w = Math.round((w * maxDim) / h);
+            h = maxDim;
+          }
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function handleWorkPhotoFiles(fileList) {
+  const item = getActiveWorkPhotoItem();
+  if (!item) return;
+  const files = Array.from(fileList || []).filter(f => f && f.type && f.type.startsWith("image/"));
+  if (!files.length) return;
+  const current = Array.isArray(item.photos) ? item.photos.slice() : [];
+  const remain = MAX_PHOTOS_PER_CARD - current.length;
+  if (remain <= 0) {
+    showToast(`한 카드당 최대 ${MAX_PHOTOS_PER_CARD}장까지 보관할 수 있어요`);
+    return;
+  }
+  const picked = files.slice(0, remain);
+  if (files.length > remain) {
+    showToast(`최대 ${MAX_PHOTOS_PER_CARD}장 제한으로 ${remain}장만 추가할게요`);
+  }
+  const camBtn = document.getElementById("workCamBtn");
+  const galBtn = document.getElementById("workGalleryBtn");
+  camBtn.disabled = true;
+  galBtn.disabled = true;
+  try {
+    let working = current.slice();
+    for (let i = 0; i < picked.length; i++) {
+      showToast(`사진 저장 중 (${i + 1}/${picked.length})...`);
+      const dataUrl = await compressImageToDataUrl(picked[i], 1280, 0.78);
+      const nextPhotos = working.concat([dataUrl]);
+      const payload = Object.assign({}, item, { photos: nextPhotos });
+      const res = await pushBooking(payload);
+      const savedIds = Array.isArray(res.photos) ? res.photos : working;
+      const newFid = savedIds[savedIds.length - 1];
+      if (newFid && !photoCache[newFid]) {
+        photoCache[newFid] = dataUrl;
+      }
+      working = savedIds;
+      item.photos = working;
+      upsertLocal(item);
+      renderWorkPhotoGrid();
+      render();
+    }
+    showToast(`작업사진 ${picked.length}장 저장했어요`);
+    syncFromSheet(true, true);
+  } catch (err) {
+    showToast("사진 저장 실패: " + (err.message || err));
+  } finally {
+    camBtn.disabled = false;
+    galBtn.disabled = false;
+  }
+}
+
+document.getElementById("closeWorkPhotoBtn").addEventListener("click", closeWorkPhotoModal);
+document.getElementById("workPhotoModal").addEventListener("click", e => {
+  if (e.target.id === "workPhotoModal") closeWorkPhotoModal();
+});
+document.getElementById("workCamBtn").addEventListener("click", () => {
+  const item = getActiveWorkPhotoItem();
+  if (item && (item.photos || []).length >= MAX_PHOTOS_PER_CARD) {
+    showToast(`한 카드당 최대 ${MAX_PHOTOS_PER_CARD}장까지 보관할 수 있어요`);
+    return;
+  }
+  const inp = document.getElementById("workCamInput");
+  inp.value = "";
+  inp.click();
+});
+document.getElementById("workGalleryBtn").addEventListener("click", () => {
+  const item = getActiveWorkPhotoItem();
+  if (item && (item.photos || []).length >= MAX_PHOTOS_PER_CARD) {
+    showToast(`한 카드당 최대 ${MAX_PHOTOS_PER_CARD}장까지 보관할 수 있어요`);
+    return;
+  }
+  const inp = document.getElementById("workGalleryInput");
+  inp.value = "";
+  inp.click();
+});
+document.getElementById("workCamInput").addEventListener("change", e => handleWorkPhotoFiles(e.target.files));
+document.getElementById("workGalleryInput").addEventListener("change", e => handleWorkPhotoFiles(e.target.files));
+document.getElementById("workPhotoGrid").addEventListener("click", async e => {
+  const delBtn = e.target.closest("[data-del-idx]");
+  if (delBtn) {
+    const item = getActiveWorkPhotoItem();
+    if (!item) return;
+    const idx = Number(delBtn.dataset.delIdx);
+    const prev = (item.photos || []).slice();
+    const next = prev.filter((_, i) => i !== idx);
+    item.photos = next;
+    renderWorkPhotoGrid();
+    render();
+    try {
+      await pushBooking(Object.assign({}, item, { photos: next }));
+      showToast("사진을 삭제했어요");
+      syncFromSheet(true, true);
+    } catch (err) {
+      item.photos = prev;
+      renderWorkPhotoGrid();
+      render();
+      showToast("사진 삭제 실패: " + (err.message || err));
+    }
+    return;
+  }
+  const img = e.target.closest("img[data-work-fid]");
+  if (img) {
+    const fid = img.dataset.workFid;
+    if (!photoCache[fid] || photoCache[fid] === "loading") {
+      await loadPhoto(fid, null);
+    }
+    document.getElementById("photoLightboxImg").src = photoCache[fid] || "";
+    document.getElementById("photoLightbox").classList.add("open");
+  }
+});
+
 document.getElementById("bookingList").addEventListener("click", async e => {
   const btn = e.target.closest("[data-action]");
   if (!btn) return;
@@ -2398,6 +2694,8 @@ document.getElementById("bookingList").addEventListener("click", async e => {
     openNavModal(item);
   } else if (action === "edit") {
     openFormModal(item);
+  } else if (action === "work-photos") {
+    openWorkPhotoModal(item);
   } else if (action === "ask-del") {
     confirmDeleteId = id;
     render();
