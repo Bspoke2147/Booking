@@ -295,6 +295,7 @@
     .card.status-작업중::before { background: #8b5cf6; }
     .card.status-작업완료::before { background: var(--ok); }
     .card.status-정산완료::before { background: var(--done); }
+    .card.status-A\/S::before { background: #f97316; }
     .card.status-취소::before,
     .card.status-예약거절::before { background: var(--danger); }
 
@@ -303,6 +304,7 @@
     .card.status-작업중 .card-head { background: rgba(139, 92, 246, 0.16); border-bottom-color: rgba(139, 92, 246, 0.26); }
     .card.status-작업완료 .card-head { background: rgba(16, 185, 129, 0.14); border-bottom-color: rgba(16, 185, 129, 0.24); }
     .card.status-정산완료 .card-head { background: var(--done-soft); border-bottom-color: rgba(148, 163, 184, 0.22); }
+    .card.status-A\/S .card-head { background: rgba(249, 115, 22, 0.16); border-bottom-color: rgba(249, 115, 22, 0.28); }
     .card.status-취소 .card-head,
     .card.status-예약거절 .card-head { background: rgba(239, 68, 68, 0.15); border-bottom-color: rgba(239, 68, 68, 0.25); }
     .card.status-취소,
@@ -487,6 +489,10 @@
     }
     .status-pill.작업완료 { background: var(--ok-soft); color: var(--ok); }
     .status-pill.정산완료 { background: var(--done-soft); color: var(--done); }
+    .status-pill.A\/S { background: rgba(249, 115, 22, 0.15); color: #ea580c; }
+    @media (prefers-color-scheme: dark) {
+      .status-pill.A\/S { background: rgba(251, 146, 60, 0.2); color: #fdba74; }
+    }
     .status-pill.취소,
     .status-pill.예약거절 { background: var(--danger-soft); color: var(--danger); }
 
@@ -1281,6 +1287,7 @@
         <button type="button" class="chip" data-status="작업중">작업중</button>
         <button type="button" class="chip" data-status="작업완료">작업완료</button>
         <button type="button" class="chip" data-status="정산완료">정산완료</button>
+        <button type="button" class="chip" data-status="A/S">A/S</button>
         <button type="button" class="chip" data-status="취소">취소</button>
         <button type="button" class="chip" data-status="예약거절">예약거절</button>
       </div>
@@ -1415,6 +1422,7 @@
               <option value="작업중">작업중</option>
               <option value="작업완료">작업완료</option>
               <option value="정산완료">정산완료</option>
+              <option value="A/S">A/S</option>
               <option value="취소">취소</option>
               <option value="예약거절">예약거절</option>
             </select>
@@ -1555,7 +1563,7 @@
   </div>
   <script>
 const GAS = "https://script.google.com/macros/s/AKfycbyycwRgpvfp0HW847sUDfIOk-ifhSQQjsFOOKSwkGiP9WPA5T_F7gRESuH8apNm_Vnf3g/exec";
-const STATUS_ORDER = ["접수대기", "예약확정", "작업중", "작업완료", "정산완료", "취소", "예약거절"];
+const STATUS_ORDER = ["접수대기", "예약확정", "작업중", "작업완료", "정산완료", "A/S", "취소", "예약거절"];
 const ALL_BRANCHES = ["대치점", "작전점", "덕소점", "의정부점"];
 let ALLOWED_BRANCHES = ALL_BRANCHES.slice();
 let IS_MASTER = false;
@@ -2120,7 +2128,7 @@ function render() {
     return true;
   });
 
-  const upcomingCount = all.filter(b => b.status === "예약확정" || b.status === "접수대기" || b.status === "작업중").length;
+  const upcomingCount = all.filter(b => b.status === "예약확정" || b.status === "접수대기" || b.status === "작업중" || b.status === "A/S").length;
   const doneCount = all.filter(b => b.status === "작업완료" || b.status === "정산완료").length;
   const totalMan = filtered.filter(b => b.status !== "예약거절" && b.status !== "취소").reduce((acc, b) => acc + parsePriceMan(b.price), 0);
 
@@ -2326,7 +2334,7 @@ function renderCalendar(items) {
     const dayItems = byDay.get(d) || [];
     let badgeHtml = "";
     if (dayItems.length > 0) {
-      const hasActive = dayItems.some(x => x.status === "예약확정" || x.status === "접수대기" || x.status === "작업중");
+      const hasActive = dayItems.some(x => x.status === "예약확정" || x.status === "접수대기" || x.status === "작업중" || x.status === "A/S");
       badgeHtml = `<div class="cal-dots"><span class="cal-pill ${hasActive ? "" : "done"}">${dayItems.length}건</span></div>`;
     }
     cells.push(`
