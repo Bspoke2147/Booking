@@ -823,20 +823,24 @@
 
     .toast {
       position: fixed;
-      top: 16px;
+      top: 64px;
       left: 50%;
       transform: translateX(-50%) translateY(-16px);
       background: #0f172a;
       color: #fff;
-      padding: 9px 16px;
-      border-radius: 999px;
+      padding: 10px 16px;
+      border-radius: 14px;
       font-size: 13px;
       font-weight: 600;
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.18s ease, transform 0.18s ease;
-      z-index: 100;
-      white-space: nowrap;
+      z-index: 200;
+      max-width: calc(100vw - 24px);
+      white-space: normal;
+      text-align: center;
+      line-height: 1.4;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
     }
 
     .toast.show {
@@ -1603,12 +1607,12 @@ function esc(s) {
     .replace(/"/g, "&quot;");
 }
 
-function showToast(msg) {
+function showToast(msg, ms = 3200) {
   const el = document.getElementById("toast");
   el.textContent = msg;
   el.classList.add("show");
   clearTimeout(el._t);
-  el._t = setTimeout(() => el.classList.remove("show"), 1900);
+  el._t = setTimeout(() => el.classList.remove("show"), ms);
 }
 
 function setSyncState(text, isError) {
@@ -3564,8 +3568,10 @@ async function registerPushToken(sendTest) {
   }
   const ua = navigator.userAgent || "";
   const isInApp = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|; wv\)/i.test(ua);
-  if (!("Notification" in window) || !("serviceWorker" in navigator)) {
-    showToast("크롬(Chrome)이나 홈 화면 앱에서 열어야 알림을 켤 수 있어요");
+  if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
+    const msg = "이 창(인앱 브라우저)에서는 푸시 알림이 지원되지 않아요.\n오른쪽 위 메뉴(⋮) → '다른 브라우저(Chrome)로 열기'로 열어 주세요!";
+    showToast(msg, 4500);
+    if (sendTest) alert(msg);
     return;
   }
   const btn = document.getElementById("pushBtn");
@@ -3574,6 +3580,15 @@ async function registerPushToken(sendTest) {
       btn.disabled = true;
       btn.textContent = "⏳ 확인 중...";
     }
+    if (Notification.permission === "denied") {
+      updatePushBtnUI();
+      const msg = isInApp
+        ? "인앱 브라우저에서는 알림이 차단돼 있어요.\n크롬(Chrome)이나 홈 화면 앱에서 열어 주세요!"
+        : "이 사이트의 알림 권한이 '차단됨' 상태예요.\n주소창 왼쪽 아이콘(🔒/⚙️) → 권한 → 알림을 '허용'으로 바꾼 뒤 다시 눌러 주세요!";
+      showToast(msg, 4500);
+      if (sendTest) alert(msg);
+      return;
+    }
     const permPromise = Notification.requestPermission();
     const timeoutPromise = new Promise((_, rej) =>
       setTimeout(() => rej(new Error(isInApp ? "인앱 브라우저에서는 알림이 차단돼요. 크롬이나 홈 화면 앱에서 열어주세요!" : "알림 권한 응답 시간 초과")), 8000)
@@ -3581,9 +3596,13 @@ async function registerPushToken(sendTest) {
     const perm = await Promise.race([permPromise, timeoutPromise]);
     if (perm !== "granted") {
       updatePushBtnUI();
-      showToast(isInApp
-        ? "크롬(Chrome)이나 홈 화면 앱에서 열어야 알림을 켤 수 있어요!"
-        : (perm === "denied" ? "주소창 왼쪽 설정에서 '알림'을 허용해 주세요" : "알림 권한이 필요해요"));
+      const msg = isInApp
+        ? "인앱 브라우저에서는 알림이 차단돼 있어요.\n크롬(Chrome)이나 홈 화면 앱에서 열어 주세요!"
+        : (perm === "denied"
+          ? "알림 권한이 차단되었어요.\n주소창 왼쪽 아이콘 → 권한 → 알림 '허용' 후 다시 눌러 주세요!"
+          : "알림 권한 창이 닫혔어요.\n주소창 왼쪽 아이콘 → 권한 → 알림을 '허용'으로 켜 주세요!");
+      showToast(msg, 4500);
+      if (sendTest) alert(msg);
       return;
     }
     const reg = await navigator.serviceWorker.register("./firebase-messaging-sw.js", {
@@ -3600,15 +3619,18 @@ async function registerPushToken(sendTest) {
     localStorage.setItem("bespoke_fcm_token", token);
     localStorage.removeItem("bespoke_push_off");
     const device = ua.replace(/\s+/g, " ").slice(0, 80);
-    await apiPost({ action: "registerPush", pin: PIN, token, device });
+    const res = await apiPost({ action: "registerPush", pin: PIN, token, device });
+    if (res && res.ok === false) throw new Error(res.error || "서버 등록 실패");
     updatePushBtnUI();
     if (sendTest) {
-      await apiPost({ action: "testPush", pin: PIN, token });
-      showToast("🔔 알림이 켜져 있습니다! 테스트 팝업을 보냈어요.");
+      await apiPost({ action: "testPush", pin: PIN, token }).catch(() => {});
+      showToast("🔔 알림이 켜져 있습니다! 테스트 팝업을 보냈어요.", 4000);
     }
   } catch (e) {
     updatePushBtnUI();
-    showToast("알림 설정 실패: " + (e.message || "오류"));
+    const msg = "알림 설정 실패: " + (e.message || "오류");
+    showToast(msg, 4500);
+    if (sendTest) alert(msg);
   } finally {
     if (btn) btn.disabled = false;
   }
