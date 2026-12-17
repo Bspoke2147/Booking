@@ -1252,6 +1252,7 @@
         </div>
       </div>
       <div class="top-actions">
+        <button type="button" id="pushBtn" title="새 예약 팝업 알림 설정">🔔 알림 켜기</button>
         <button type="button" id="syncBtn" title="구글 시트에서 새로 불러오기">🔄 동기화</button>
         <button type="button" id="sheetBtn" title="구글 시트 열기">📊 시트</button>
         <button type="button" id="openPasteBtn">📋 양식 붙여넣기</button>
@@ -2039,6 +2040,9 @@ async function unlock() {
     showApp();
     setSyncState(`시트 동기화 ${lastSync}`, false);
     render();
+    if ("Notification" in window && Notification.permission === "granted") {
+      registerPushToken(false).catch(() => {});
+    }
   } catch (e) {
     showLock("연결 실패 · " + (e.message || "네트워크를 확인해 주세요"));
   } finally {
@@ -3453,6 +3457,142 @@ if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("sw.js").catch(() => {});
   });
+}
+
+/* ---------- Firebase 웹 푸시 알림 ---------- */
+
+const FCM_CONFIG = {
+  apiKey: "AIzaSyBc-PUZMl074i18fGA41CWzMa-EXf6l3gM",
+  authDomain: "bespoke-booking-push.firebaseapp.com",
+  projectId: "bespoke-booking-push",
+  storageBucket: "bespoke-booking-push.firebasestorage.app",
+  messagingSenderId: "798654771481",
+  appId: "1:798654771481:web:ca87f2a722ccafd2115588"
+};
+const FCM_VAPID_KEY = "BG8ZfNUYHD-L7eMd7jXVptRDGxV7LRJrQTBLerwilmoE-yEqPfAubeDbH3ixDsub1TCddoNAKvPR-cVhzBzjgEk";
+let fcmMessaging = null;
+let fcmTokenCache = localStorage.getItem("bespoke_fcm_token") || "";
+
+function loadScriptOnce(src) {
+  return new Promise((resolve, reject) => {
+    if (document.querySelector(`script[src="${src}"]`)) {
+      resolve();
+      return;
+    }
+    const s = document.createElement("script");
+    s.src = src;
+    s.onload = resolve;
+    s.onerror = reject;
+    document.head.appendChild(s);
+  });
+}
+
+async function getFcmMessaging() {
+  if (fcmMessaging) return fcmMessaging;
+  await loadScriptOnce("https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js");
+  await loadScriptOnce("https://www.gstatic.com/firebasejs/10.12.5/firebase-messaging-compat.js");
+  if (!firebase.apps.length) {
+    firebase.initializeApp(FCM_CONFIG);
+  }
+  fcmMessaging = firebase.messaging();
+  fcmMessaging.onMessage((payload) => {
+    const n = payload.notification || {};
+    const d = payload.data || {};
+    const title = n.title || d.title || "🔔 새 예약이 접수되었습니다";
+    const body = n.body || d.body || "";
+    showToast(body ? `${title} · ${body}` : title);
+    if (PIN) syncFromSheet(true);
+  });
+  return fcmMessaging;
+}
+
+function updatePushBtnUI() {
+  const btn = document.getElementById("pushBtn");
+  if (!btn) return;
+  if (!("Notification" in window) || !("serviceWorker" in navigator)) {
+    btn.style.display = "none";
+    return;
+  }
+  const perm = Notification.permission;
+  if (perm === "granted" && fcmTokenCache) {
+    btn.textContent = "🔔 알림 켜짐";
+    btn.style.borderColor = "rgba(16, 185, 129, 0.55)";
+    btn.style.color = "#34d399";
+    btn.title = "눌러서 테스트 알림 보내기";
+  } else if (perm === "denied") {
+    btn.textContent = "🔕 알림 차단됨";
+    btn.style.borderColor = "rgba(239, 68, 68, 0.45)";
+    btn.style.color = "#fca5a5";
+    btn.title = "브라우저 사이트 설정에서 알림을 허용해 주세요";
+  } else {
+    btn.textContent = "🔔 알림 켜기";
+    btn.style.borderColor = "";
+    btn.style.color = "";
+    btn.title = "예약판을 닫아도 새 예약 팝업 알림 받기";
+  }
+}
+
+async function registerPushToken(sendTest) {
+  if (!PIN) {
+    showToast("먼저 PIN으로 접속해 주세요");
+    return;
+  }
+  if (!("Notification" in window) || !("serviceWorker" in navigator)) {
+    showToast("이 브라우저에서는 푸시 알림이 지원되지 않아요");
+    return;
+  }
+  const btn = document.getElementById("pushBtn");
+  try {
+    if (btn) btn.disabled = true;
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") {
+      updatePushBtnUI();
+      showToast(perm === "denied" ? "브라우저 설정에서 알림을 허용해 주세요" : "알림 권한이 필요해요");
+      return;
+    }
+    const reg = await navigator.serviceWorker.register("./firebase-messaging-sw.js", {
+      scope: "./firebase-cloud-messaging-push-scope"
+    });
+    const messaging = await getFcmMessaging();
+    const token = await messaging.getToken({
+      vapidKey: FCM_VAPID_KEY,
+      serviceWorkerRegistration: reg
+    });
+    if (!token) throw new Error("푸시 토큰을 받지 못했습니다.");
+    fcmTokenCache = token;
+    localStorage.setItem("bespoke_fcm_token", token);
+    const device = navigator.userAgent.replace(/\s+/g, " ").slice(0, 80);
+    await apiPost({ action: "registerPush", pin: PIN, token, device });
+    updatePushBtnUI();
+    if (sendTest) {
+      await apiPost({ action: "testPush", pin: PIN, token });
+      showToast("🔔 알림 켜짐! 테스트 팝업을 보냈어요.");
+    }
+  } catch (e) {
+    showToast("알림 설정 실패: " + (e.message || "오류"));
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+document.getElementById("pushBtn").addEventListener("click", async () => {
+  if (Notification.permission === "granted" && fcmTokenCache) {
+    if (confirm("팝업 알림이 켜져 있어요.\n지금 테스트 알림을 보내 볼까요?")) {
+      try {
+        await apiPost({ action: "testPush", pin: PIN, token: fcmTokenCache });
+        showToast("🔔 테스트 알림을 보냈어요!");
+      } catch (e) {
+        await registerPushToken(true);
+      }
+    }
+    return;
+  }
+  await registerPushToken(true);
+});
+
+updatePushBtnUI();
+if (PIN && "Notification" in window && Notification.permission === "granted") {
+  registerPushToken(false).catch(() => {});
 }
 
   </script>
