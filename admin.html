@@ -296,6 +296,7 @@
     .card.status-작업완료::before { background: var(--ok); }
     .card.status-정산완료::before { background: var(--done); }
     .card.status-A\/S::before { background: #f97316; }
+    .card.status-A\/S완료::before { background: #14b8a6; }
     .card.status-취소::before,
     .card.status-예약거절::before { background: var(--danger); }
 
@@ -305,6 +306,7 @@
     .card.status-작업완료 .card-head { background: rgba(16, 185, 129, 0.14); border-bottom-color: rgba(16, 185, 129, 0.24); }
     .card.status-정산완료 .card-head { background: var(--done-soft); border-bottom-color: rgba(148, 163, 184, 0.22); }
     .card.status-A\/S .card-head { background: rgba(249, 115, 22, 0.16); border-bottom-color: rgba(249, 115, 22, 0.28); }
+    .card.status-A\/S완료 .card-head { background: rgba(20, 184, 166, 0.14); border-bottom-color: rgba(20, 184, 166, 0.25); }
     .card.status-취소 .card-head,
     .card.status-예약거절 .card-head { background: rgba(239, 68, 68, 0.15); border-bottom-color: rgba(239, 68, 68, 0.25); }
     .card.status-취소,
@@ -492,6 +494,10 @@
     .status-pill.A\/S { background: rgba(249, 115, 22, 0.15); color: #ea580c; }
     @media (prefers-color-scheme: dark) {
       .status-pill.A\/S { background: rgba(251, 146, 60, 0.2); color: #fdba74; }
+    }
+    .status-pill.A\/S완료 { background: rgba(20, 184, 166, 0.15); color: #0d9488; }
+    @media (prefers-color-scheme: dark) {
+      .status-pill.A\/S완료 { background: rgba(45, 212, 191, 0.2); color: #5eead4; }
     }
     .status-pill.취소,
     .status-pill.예약거절 { background: var(--danger-soft); color: var(--danger); }
@@ -1293,6 +1299,7 @@
         <button type="button" class="chip" data-status="작업완료">작업완료</button>
         <button type="button" class="chip" data-status="정산완료">정산완료</button>
         <button type="button" class="chip" data-status="A/S">A/S</button>
+        <button type="button" class="chip" data-status="A/S 완료">A/S 완료</button>
         <button type="button" class="chip" data-status="취소">취소</button>
         <button type="button" class="chip" data-status="예약거절">예약거절</button>
       </div>
@@ -1428,6 +1435,7 @@
               <option value="작업완료">작업완료</option>
               <option value="정산완료">정산완료</option>
               <option value="A/S">A/S</option>
+              <option value="A/S 완료">A/S 완료</option>
               <option value="취소">취소</option>
               <option value="예약거절">예약거절</option>
             </select>
@@ -1568,7 +1576,10 @@
   </div>
   <script>
 const GAS = "https://script.google.com/macros/s/AKfycbyycwRgpvfp0HW847sUDfIOk-ifhSQQjsFOOKSwkGiP9WPA5T_F7gRESuH8apNm_Vnf3g/exec";
-const STATUS_ORDER = ["접수대기", "예약확정", "작업중", "작업완료", "정산완료", "A/S", "취소", "예약거절"];
+const STATUS_ORDER = ["접수대기", "예약확정", "작업중", "작업완료", "정산완료", "A/S", "A/S 완료", "취소", "예약거절"];
+function statusClass(s) {
+  return String(s || "").replace(/\s+/g, "");
+}
 const ALL_BRANCHES = ["대치점", "작전점", "덕소점", "의정부점"];
 let ALLOWED_BRANCHES = ALL_BRANCHES.slice();
 let IS_MASTER = false;
@@ -2137,7 +2148,7 @@ function render() {
   });
 
   const upcomingCount = all.filter(b => b.status === "예약확정" || b.status === "접수대기" || b.status === "작업중" || b.status === "A/S").length;
-  const doneCount = all.filter(b => b.status === "작업완료" || b.status === "정산완료").length;
+  const doneCount = all.filter(b => b.status === "작업완료" || b.status === "정산완료" || b.status === "A/S 완료").length;
   const totalMan = filtered.filter(b => b.status !== "예약거절" && b.status !== "취소").reduce((acc, b) => acc + parsePriceMan(b.price), 0);
 
   document.getElementById("statUpcoming").textContent = `${upcomingCount}건`;
@@ -2205,7 +2216,7 @@ function render() {
     const depChoices = DEPOSIT_OPTIONS.includes(currentDep) ? DEPOSIT_OPTIONS : [currentDep, ...DEPOSIT_OPTIONS];
     const isCancelledOrRejected = b.status === "취소" || b.status === "예약거절";
     return `
-      <article class="card status-${esc(b.status)}" data-id="${esc(b.id)}">
+      <article class="card status-${esc(statusClass(b.status))}" data-id="${esc(b.id)}">
         <div class="card-head">
           <div>
             <div class="card-when">${esc(b.datetime)}</div>
@@ -2218,7 +2229,7 @@ function render() {
               <span class="badge">${esc(b.service || "스탠다드")}</span>
             </div>
           </div>
-          <select class="status-pill ${esc(b.status)}" data-action="change-status" aria-label="진행상태 변경">
+          <select class="status-pill ${esc(statusClass(b.status))}" data-action="change-status" aria-label="진행상태 변경">
             ${STATUS_ORDER.map(s => `<option value="${s}" ${b.status === s ? "selected" : ""}>${s}</option>`).join("")}
           </select>
         </div>
