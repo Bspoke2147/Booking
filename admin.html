@@ -2040,7 +2040,7 @@ async function unlock() {
     showApp();
     setSyncState(`시트 동기화 ${lastSync}`, false);
     render();
-    if ("Notification" in window && Notification.permission === "granted") {
+    if ("Notification" in window && Notification.permission === "granted" && localStorage.getItem("bespoke_push_off") !== "1") {
       registerPushToken(false).catch(() => {});
     }
   } catch (e) {
@@ -3514,21 +3514,31 @@ function updatePushBtnUI() {
     return;
   }
   const perm = Notification.permission;
-  if (perm === "granted" && fcmTokenCache) {
+  const isOff = localStorage.getItem("bespoke_push_off") === "1";
+  if (perm === "granted" && fcmTokenCache && !isOff) {
     btn.textContent = "🔔 알림 켜짐";
-    btn.style.borderColor = "rgba(16, 185, 129, 0.55)";
-    btn.style.color = "#34d399";
-    btn.title = "눌러서 테스트 알림 보내기";
+    btn.style.background = "linear-gradient(135deg, #10b981, #059669)";
+    btn.style.borderColor = "#34d399";
+    btn.style.color = "#ffffff";
+    btn.style.fontWeight = "700";
+    btn.style.boxShadow = "0 0 12px rgba(16, 185, 129, 0.5)";
+    btn.title = "눌러서 알림 끄기";
   } else if (perm === "denied") {
     btn.textContent = "🔕 알림 차단됨";
+    btn.style.background = "rgba(239, 68, 68, 0.14)";
     btn.style.borderColor = "rgba(239, 68, 68, 0.45)";
     btn.style.color = "#fca5a5";
+    btn.style.fontWeight = "";
+    btn.style.boxShadow = "none";
     btn.title = "브라우저 사이트 설정에서 알림을 허용해 주세요";
   } else {
-    btn.textContent = "🔔 알림 켜기";
-    btn.style.borderColor = "";
-    btn.style.color = "";
-    btn.title = "예약판을 닫아도 새 예약 팝업 알림 받기";
+    btn.textContent = "🔕 알림 꺼짐";
+    btn.style.background = "rgba(148, 163, 184, 0.10)";
+    btn.style.borderColor = "rgba(148, 163, 184, 0.28)";
+    btn.style.color = "#94a3b8";
+    btn.style.fontWeight = "";
+    btn.style.boxShadow = "none";
+    btn.title = "눌러서 새 예약 팝업 알림 켜기";
   }
 }
 
@@ -3561,12 +3571,13 @@ async function registerPushToken(sendTest) {
     if (!token) throw new Error("푸시 토큰을 받지 못했습니다.");
     fcmTokenCache = token;
     localStorage.setItem("bespoke_fcm_token", token);
+    localStorage.removeItem("bespoke_push_off");
     const device = navigator.userAgent.replace(/\s+/g, " ").slice(0, 80);
     await apiPost({ action: "registerPush", pin: PIN, token, device });
     updatePushBtnUI();
     if (sendTest) {
       await apiPost({ action: "testPush", pin: PIN, token });
-      showToast("🔔 알림 켜짐! 테스트 팝업을 보냈어요.");
+      showToast("🔔 알림이 켜져 있습니다! 테스트 팝업을 보냈어요.");
     }
   } catch (e) {
     showToast("알림 설정 실패: " + (e.message || "오류"));
@@ -3575,23 +3586,32 @@ async function registerPushToken(sendTest) {
   }
 }
 
-document.getElementById("pushBtn").addEventListener("click", async () => {
-  if (Notification.permission === "granted" && fcmTokenCache) {
-    if (confirm("팝업 알림이 켜져 있어요.\n지금 테스트 알림을 보내 볼까요?")) {
-      try {
-        await apiPost({ action: "testPush", pin: PIN, token: fcmTokenCache });
-        showToast("🔔 테스트 알림을 보냈어요!");
-      } catch (e) {
-        await registerPushToken(true);
-      }
+async function disablePushToken() {
+  const btn = document.getElementById("pushBtn");
+  try {
+    if (btn) btn.disabled = true;
+    localStorage.setItem("bespoke_push_off", "1");
+    if (PIN && fcmTokenCache) {
+      await apiPost({ action: "unregisterPush", pin: PIN, token: fcmTokenCache }).catch(() => {});
     }
+    updatePushBtnUI();
+    showToast("🔕 알림이 꺼져 있습니다.");
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+document.getElementById("pushBtn").addEventListener("click", async () => {
+  const isOff = localStorage.getItem("bespoke_push_off") === "1";
+  if (Notification.permission === "granted" && fcmTokenCache && !isOff) {
+    await disablePushToken();
     return;
   }
   await registerPushToken(true);
 });
 
 updatePushBtnUI();
-if (PIN && "Notification" in window && Notification.permission === "granted") {
+if (PIN && "Notification" in window && Notification.permission === "granted" && localStorage.getItem("bespoke_push_off") !== "1") {
   registerPushToken(false).catch(() => {});
 }
 
