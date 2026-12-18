@@ -1839,6 +1839,42 @@ function unmarkDirty(id) {
   else activeSaveCounts.set(id, next);
 }
 
+function bookingsCacheKey(pin) {
+  return `bespoke_bookings_cache_v1_${pin || PIN}`;
+}
+
+function saveBookingsCache() {
+  if (!PIN) return;
+  try {
+    localStorage.setItem(bookingsCacheKey(PIN), JSON.stringify({
+      ts: Date.now(),
+      sheetUrl: SHEET_URL || "",
+      bookings: BOOKINGS
+    }));
+  } catch (e) {}
+}
+
+function loadBookingsCache() {
+  if (!PIN) return false;
+  try {
+    const raw = localStorage.getItem(bookingsCacheKey(PIN));
+    if (!raw) return false;
+    const parsed = JSON.parse(raw);
+    if (!parsed || !Array.isArray(parsed.bookings)) return false;
+    BOOKINGS = parsed.bookings.map(normalizeBooking);
+    if (parsed.sheetUrl) SHEET_URL = parsed.sheetUrl;
+    return BOOKINGS.length > 0;
+  } catch (e) {
+    return false;
+  }
+}
+
+function clearBookingsCache(pin) {
+  try {
+    localStorage.removeItem(bookingsCacheKey(pin));
+  } catch (e) {}
+}
+
 function queueQuickSave(item, rollbackFn, toastMsg) {
   const id = item.id;
   if (!pendingSaveRollbacks.has(id)) {
@@ -1864,6 +1900,7 @@ function queueQuickSave(item, rollbackFn, toastMsg) {
       try {
         await pushBooking(payload);
         upsertLocal(payload);
+        saveBookingsCache();
       } catch (err) {
         if (savedRollback) savedRollback();
         render();
@@ -1924,6 +1961,7 @@ async function syncFromSheet(silent, force) {
     applyBranchPermissions(data);
     lastSync = new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
     setSyncState(`시트 동기화 ${lastSync}`, false);
+    saveBookingsCache();
     render();
   } catch (e) {
     setSyncState("동기화 실패 · " + (e.message || "네트워크"), true);
@@ -2135,7 +2173,9 @@ async function unlock() {
 }
 
 function lockApp() {
+  const prevPin = PIN;
   localStorage.removeItem("bespoke_pin");
+  clearBookingsCache(prevPin);
   PIN = "";
   BOOKINGS = [];
   photoCache = {};
@@ -2206,7 +2246,7 @@ function openTplModal(item, mode) {
 
 /* ---------- 렌더 ---------- */
 
-const PAGE_SIZE = 30;
+const PAGE_SIZE = 10;
 let visibleLimit = PAGE_SIZE;
 let lastFilterKey = "";
 let lastSortedDisplayList = [];
@@ -3553,7 +3593,12 @@ setInterval(() => {
 
 if (PIN) {
   showApp();
-  syncFromSheet(false).then(() => {
+  const hasCache = loadBookingsCache();
+  if (hasCache) {
+    render();
+    setSyncState("최신 시트 확인 중...", false);
+  }
+  syncFromSheet(hasCache).then(() => {
     if (!BOOKINGS.length) setSyncState("시트가 비어 있어요", false);
   });
 } else {
