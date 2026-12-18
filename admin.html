@@ -13,49 +13,50 @@
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icon-192.png" sizes="192x192" />
   <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
   <style>
     :root {
-      --bg: #f3f7fa;
+      --bg: #f5f7fa;
       --surface: #ffffff;
-      --surface-2: #eaf2f8;
-      --border: #d7e3ec;
-      --text: #0f172a;
-      --muted: #526375;
+      --surface-2: #eceff4;
+      --border: rgba(17, 24, 39, 0.09);
+      --text: #111827;
+      --muted: #6b7487;
       --accent: #0284c7;
       --accent-soft: #e0f2fe;
       --accent-text: #0369a1;
-      --ok: #0d9488;
-      --ok-soft: #ccfbf1;
-      --done: #475569;
-      --done-soft: #e2e8f0;
+      --ok: #16a34a;
+      --ok-soft: #dcfce7;
+      --done: #4b5565;
+      --done-soft: #e5e7eb;
       --warn: #d97706;
       --warn-soft: #fef3c7;
       --danger: #dc2626;
       --danger-soft: #fee2e2;
-      --shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
-      --radius: 14px;
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+      --radius: 12px;
     }
 
     @media (prefers-color-scheme: dark) {
       :root {
-        --bg: #000000;
-        --surface: #131e29;
-        --surface-2: #1a2836;
-        --border: #253646;
-        --text: #eef4f9;
-        --muted: #93a6b8;
+        --bg: #0b0d14;
+        --surface: #11141c;
+        --surface-2: #1a1e28;
+        --border: rgba(238, 240, 245, 0.09);
+        --text: #eef0f5;
+        --muted: #7a8296;
         --accent: #38bdf8;
-        --accent-soft: rgba(56, 189, 248, 0.14);
+        --accent-soft: rgba(56, 189, 248, 0.12);
         --accent-text: #7dd3fc;
-        --ok: #2dd4bf;
-        --ok-soft: rgba(45, 212, 191, 0.14);
-        --done: #94a3b8;
-        --done-soft: rgba(148, 163, 184, 0.15);
-        --warn: #fbbf24;
-        --warn-soft: rgba(251, 191, 36, 0.14);
-        --danger: #f87171;
-        --danger-soft: rgba(248, 113, 113, 0.15);
-        --shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+        --ok: #4cc38a;
+        --ok-soft: rgba(76, 195, 138, 0.12);
+        --done: #a3a9b8;
+        --done-soft: rgba(163, 169, 184, 0.12);
+        --warn: #f5a623;
+        --warn-soft: rgba(245, 166, 35, 0.12);
+        --danger: #e5484d;
+        --danger-soft: rgba(229, 72, 77, 0.14);
+        --shadow: none;
       }
     }
 
@@ -70,15 +71,29 @@
       background: var(--bg);
       color: var(--text);
       font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
-      font-size: 15px;
-      line-height: 1.45;
+      font-size: 14px;
+      line-height: 1.5;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+      -webkit-font-smoothing: antialiased;
       overflow-x: hidden;
     }
 
     .app {
       max-width: 1040px;
       margin: 0 auto;
-      padding: 16px 14px calc(92px + env(safe-area-inset-bottom));
+      padding: 12px 16px calc(88px + env(safe-area-inset-bottom));
+    }
+
+    .ico {
+      width: 14px;
+      height: 14px;
+      stroke: currentColor;
+      stroke-width: 1.65;
+      fill: none;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      flex-shrink: 0;
     }
 
     /* Header */
@@ -88,7 +103,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
 
     .brand {
@@ -99,23 +114,24 @@
     }
 
     .brand-mark {
-      width: 38px;
-      height: 38px;
-      border-radius: 11px;
-      background: linear-gradient(135deg, #0284c7, #0ea5e9);
-      color: #fff;
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--accent);
       display: grid;
       place-items: center;
       flex-shrink: 0;
-      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.28);
     }
 
     .brand-title {
-      font-family: 'Do Hyeon', 'Pretendard', sans-serif;
-      font-size: 22px;
-      letter-spacing: 0.01em;
+      font-family: 'Pretendard', sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
       margin: 0;
-      line-height: 1.1;
+      line-height: 1.2;
     }
 
     .brand-sub {
@@ -183,34 +199,43 @@
     /* Summary Strip */
     .summary-grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 8px;
-      margin-bottom: 12px;
-    }
-
-    .stat-box {
+      grid-template-columns: 1fr 1fr 1.38fr;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 12px;
-      padding: 10px 12px;
+      margin-bottom: 12px;
+      overflow: hidden;
       box-shadow: var(--shadow);
+    }
+
+    .stat-box {
+      background: transparent;
+      border: none;
+      border-right: 1px solid var(--border);
+      border-radius: 0;
+      padding: 10px 12px;
+      box-shadow: none;
       min-width: 0;
+    }
+
+    .stat-box:last-child {
+      border-right: none;
     }
 
     .stat-label {
       font-size: 11px;
       color: var(--muted);
-      font-weight: 600;
+      font-weight: 500;
     }
 
     .stat-val {
-      font-family: 'JetBrains Mono', 'Pretendard', monospace;
-      font-size: 17px;
+      font-family: 'Pretendard', sans-serif;
+      font-variant-numeric: tabular-nums;
+      font-size: 16px;
       font-weight: 700;
+      letter-spacing: -0.02em;
       margin-top: 2px;
       white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
 
     .stat-val.accent { color: var(--accent); }
@@ -236,10 +261,10 @@
     .chips-scroll::-webkit-scrollbar { display: none; }
 
     .chip {
-      padding: 6px 11px;
-      border-radius: 999px;
-      font-size: 12.5px;
-      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 500;
       background: var(--surface);
       border: 1px solid var(--border);
       color: var(--muted);
@@ -269,8 +294,9 @@
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
+      border-left: 3px solid var(--accent);
       border-radius: var(--radius);
-      padding: 14px;
+      padding: 16px;
       box-shadow: var(--shadow);
       display: flex;
       flex-direction: column;
@@ -281,34 +307,30 @@
     }
 
     .card::before {
-      content: "";
-      position: absolute;
-      left: 0;
-      right: 0;
-      top: 0;
-      height: 5px;
-      background: var(--accent);
-      z-index: 2;
+      display: none;
     }
 
-    .card.status-접수대기::before { background: var(--warn); }
-    .card.status-작업중::before { background: #8b5cf6; }
-    .card.status-작업완료::before { background: var(--ok); }
-    .card.status-정산완료::before { background: var(--done); }
-    .card.status-A\/S::before { background: #f97316; }
-    .card.status-A\/S완료::before { background: #14b8a6; }
-    .card.status-취소::before,
-    .card.status-예약거절::before { background: var(--danger); }
+    .card.status-접수대기 { border-left-color: var(--warn); }
+    .card.status-작업중 { border-left-color: #8b5cf6; }
+    .card.status-작업완료 { border-left-color: var(--ok); }
+    .card.status-정산완료 { border-left-color: var(--done); }
+    .card.status-A\/S { border-left-color: #f97316; }
+    .card.status-A\/S완료 { border-left-color: #14b8a6; }
+    .card.status-취소,
+    .card.status-예약거절 { border-left-color: var(--danger); }
 
-    .card.status-접수대기 .card-head { background: rgba(245, 158, 11, 0.16); border-bottom-color: rgba(245, 158, 11, 0.25); }
-    .card.status-예약확정 .card-head { background: rgba(59, 130, 246, 0.13); border-bottom-color: rgba(59, 130, 246, 0.22); }
-    .card.status-작업중 .card-head { background: rgba(139, 92, 246, 0.16); border-bottom-color: rgba(139, 92, 246, 0.26); }
-    .card.status-작업완료 .card-head { background: rgba(16, 185, 129, 0.14); border-bottom-color: rgba(16, 185, 129, 0.24); }
-    .card.status-정산완료 .card-head { background: var(--done-soft); border-bottom-color: rgba(148, 163, 184, 0.22); }
-    .card.status-A\/S .card-head { background: rgba(249, 115, 22, 0.16); border-bottom-color: rgba(249, 115, 22, 0.28); }
-    .card.status-A\/S완료 .card-head { background: rgba(20, 184, 166, 0.14); border-bottom-color: rgba(20, 184, 166, 0.25); }
+    .card.status-접수대기 .card-head,
+    .card.status-예약확정 .card-head,
+    .card.status-작업중 .card-head,
+    .card.status-작업완료 .card-head,
+    .card.status-정산완료 .card-head,
+    .card.status-A\/S .card-head,
+    .card.status-A\/S완료 .card-head,
     .card.status-취소 .card-head,
-    .card.status-예약거절 .card-head { background: rgba(239, 68, 68, 0.15); border-bottom-color: rgba(239, 68, 68, 0.25); }
+    .card.status-예약거절 .card-head {
+      background: transparent;
+      border-bottom-color: var(--border);
+    }
     .card.status-취소,
     .card.status-예약거절 { opacity: 0.74; }
     .card.status-취소 .card-when,
@@ -1262,11 +1284,11 @@
         </div>
       </div>
       <div class="top-actions">
-        <button type="button" id="pushBtn" title="새 예약 팝업 알림 설정">🔔 알림 켜기</button>
-        <button type="button" id="syncBtn" title="구글 시트에서 새로 불러오기">🔄 동기화</button>
-        <button type="button" id="sheetBtn" title="구글 시트 열기">📊 시트</button>
-        <button type="button" id="openPasteBtn">📋 양식 붙여넣기</button>
-        <button type="button" id="lockBtn" title="잠금">🔒</button>
+        <button type="button" id="pushBtn" title="새 예약 팝업 알림 설정"><svg class="ico" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg> 알림</button>
+        <button type="button" id="syncBtn" title="구글 시트에서 새로 불러오기"><svg class="ico" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg> 동기화</button>
+        <button type="button" id="sheetBtn" title="구글 시트 열기"><svg class="ico" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg> 시트</button>
+        <button type="button" id="openPasteBtn"><svg class="ico" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg> 양식 붙여넣기</button>
+        <button type="button" id="lockBtn" title="잠금"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></button>
       </div>
     </header>
 
@@ -1286,8 +1308,8 @@
     </section>
 
     <div class="view-tabs" role="tablist" aria-label="보기 방식">
-      <button type="button" class="view-tab active" id="viewListBtn" data-view="list">📋 목록 보기</button>
-      <button type="button" class="view-tab" id="viewCalBtn" data-view="cal">📅 월간 달력</button>
+      <button type="button" class="view-tab active" id="viewListBtn" data-view="list"><svg class="ico" viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg> 목록 보기</button>
+      <button type="button" class="view-tab" id="viewCalBtn" data-view="cal"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg> 월간 달력</button>
     </div>
 
     <section class="filter-bar" aria-label="필터">
@@ -1309,10 +1331,10 @@
         <button type="button" class="chip" data-branch="작전점">작전점</button>
         <button type="button" class="chip" data-branch="덕소점">덕소점</button>
         <button type="button" class="chip" data-branch="의정부점">의정부점</button>
-        <button type="button" class="chip" data-channel="문자">💬 문자</button>
-        <button type="button" class="chip" data-channel="통화">📞 통화</button>
-        <button type="button" class="chip" data-channel="네이버예약">🟢 네이버</button>
-        <button type="button" class="chip" data-channel="홈페이지">🌐 홈페이지</button>
+        <button type="button" class="chip" data-channel="문자">문자</button>
+        <button type="button" class="chip" data-channel="통화">통화</button>
+        <button type="button" class="chip" data-channel="네이버예약">네이버</button>
+        <button type="button" class="chip" data-channel="홈페이지">홈페이지</button>
       </div>
     </section>
 
@@ -2269,7 +2291,7 @@ function renderCardHtml(b) {
         <div class="card-head">
           <div>
             <div class="card-when">${esc(b.datetime)}</div>
-            ${createdText ? `<div class="created-at">🕒 접수 ${esc(createdText)}</div>` : ""}
+            ${createdText ? `<div class="created-at">접수 ${esc(createdText)}</div>` : ""}
             <div class="badges">
               <select class="badge branch inline-select" data-action="change-branch" aria-label="점포 변경">
                 ${branchChoices.map(br => `<option value="${esc(br)}" ${b.branch === br ? "selected" : ""}>${esc(br)}</option>`).join("")}
@@ -2330,8 +2352,8 @@ function renderCardHtml(b) {
 
         ${b.status === "접수대기" && !isConfirming ? `
           <div class="decision-bar">
-            <button type="button" class="btn-accept" data-action="accept-booking">✅ 수락</button>
-            <button type="button" class="btn-reject" data-action="reject-booking">❌ 거절</button>
+            <button type="button" class="btn-accept" data-action="accept-booking">수락</button>
+            <button type="button" class="btn-reject" data-action="reject-booking">거절</button>
           </div>
         ` : ""}
 
@@ -2345,13 +2367,13 @@ function renderCardHtml(b) {
           </div>
         ` : `
           <div class="card-actions">
-            <a class="tel-btn" href="${esc(telHref)}">📞 전화</a>
-            <a class="btn" href="${esc(smsHref)}" data-action="send-sms">📩 고객문자</a>
-            <button type="button" data-action="check-eta">🚗 TMAP</button>
-            <button type="button" data-action="nav">🧭 길안내</button>
+            <a class="tel-btn" href="${esc(telHref)}"><svg class="ico" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg> 전화</a>
+            <a class="btn" href="${esc(smsHref)}" data-action="send-sms"><svg class="ico" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> 고객문자</a>
+            <button type="button" data-action="check-eta"><svg class="ico" viewBox="0 0 24 24"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg> TMAP</button>
+            <button type="button" data-action="nav"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="10" r="3"/><path d="M12 21.7C17.3 17 20 13 20 10a8 8 0 1 0-16 0c0 3 2.7 7 8 11.7z"/></svg> 길안내</button>
             <button type="button" class="btn-ghost" data-action="edit">수정</button>
             <button type="button" class="btn-ghost" data-action="ask-del">삭제</button>
-            <button type="button" class="btn-photo" data-action="work-photos">📷 작업사진${b.workPhotos.length ? ` (${b.workPhotos.length}/20)` : ""}</button>
+            <button type="button" class="btn-photo" data-action="work-photos"><svg class="ico" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg> 작업사진${b.workPhotos.length ? ` (${b.workPhotos.length}/20)` : ""}</button>
           </div>
         `}
       </article>
@@ -3665,29 +3687,31 @@ function updatePushBtnUI() {
     btn.style.display = "none";
     return;
   }
+  const bellOn = `<svg class="ico" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>`;
+  const bellOff = `<svg class="ico" viewBox="0 0 24 24"><path d="M13.73 21a2 2 0 0 1-3.46 0"/><path d="M18.63 13A17.89 17.89 0 0 1 18 8"/><path d="M6.26 6.26A5.86 5.86 0 0 0 6 8c0 7-3 9-3 9h14"/><path d="M18 8a6 6 0 0 0-9.33-5"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`;
   const perm = Notification.permission;
   const isOff = localStorage.getItem("bespoke_push_off") === "1";
   if (perm === "granted" && fcmTokenCache && !isOff) {
-    btn.textContent = "🔔 알림 켜짐";
-    btn.style.background = "linear-gradient(135deg, #10b981, #059669)";
-    btn.style.borderColor = "#34d399";
-    btn.style.color = "#ffffff";
-    btn.style.fontWeight = "700";
-    btn.style.boxShadow = "0 0 12px rgba(16, 185, 129, 0.5)";
+    btn.innerHTML = `${bellOn} 알림 켜짐`;
+    btn.style.background = "var(--ok-soft)";
+    btn.style.borderColor = "rgba(76, 195, 138, 0.35)";
+    btn.style.color = "var(--ok)";
+    btn.style.fontWeight = "600";
+    btn.style.boxShadow = "none";
     btn.title = "눌러서 알림 끄기";
   } else if (perm === "denied") {
-    btn.textContent = "🔕 알림 차단됨";
-    btn.style.background = "rgba(239, 68, 68, 0.14)";
-    btn.style.borderColor = "rgba(239, 68, 68, 0.45)";
-    btn.style.color = "#fca5a5";
+    btn.innerHTML = `${bellOff} 알림 차단됨`;
+    btn.style.background = "var(--danger-soft)";
+    btn.style.borderColor = "rgba(229, 72, 77, 0.35)";
+    btn.style.color = "var(--danger)";
     btn.style.fontWeight = "";
     btn.style.boxShadow = "none";
     btn.title = "브라우저 사이트 설정에서 알림을 허용해 주세요";
   } else {
-    btn.textContent = "🔕 알림 꺼짐";
-    btn.style.background = "rgba(148, 163, 184, 0.10)";
-    btn.style.borderColor = "rgba(148, 163, 184, 0.28)";
-    btn.style.color = "#94a3b8";
+    btn.innerHTML = `${bellOff} 알림 꺼짐`;
+    btn.style.background = "var(--surface)";
+    btn.style.borderColor = "var(--border)";
+    btn.style.color = "var(--muted)";
     btn.style.fontWeight = "";
     btn.style.boxShadow = "none";
     btn.title = "눌러서 새 예약 팝업 알림 켜기";
