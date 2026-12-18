@@ -579,16 +579,34 @@
     }
 
     .card-actions {
-      display: flex;
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: 6px;
     }
 
     .card-actions a, .card-actions button {
       font-size: 12px;
-      padding: 6px 10px;
+      padding: 7px 6px;
       border-radius: 8px;
       text-decoration: none;
+      justify-content: center;
+      white-space: nowrap;
+    }
+
+    .card-sub-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .card-sub-actions button {
+      font-size: 12px;
+      padding: 6px 10px;
+      border-radius: 8px;
+    }
+
+    .card-sub-actions .btn-photo {
+      margin-left: auto;
     }
 
     .tel-btn {
@@ -1519,13 +1537,13 @@
         <button type="button" class="btn-ghost" id="closeTplBtn">닫기</button>
       </div>
       <div class="chips-scroll" style="margin-bottom: 10px;">
-        <button type="button" class="chip active" id="tabSmsBtn">📩 고객 안내문자</button>
-        <button type="button" class="chip" id="tabCalBtn">📋 캘린더 양식</button>
+        <button type="button" class="chip active" id="tabSmsBtn">고객 안내문자</button>
+        <button type="button" class="chip" id="tabCalBtn">캘린더 양식</button>
       </div>
       <div class="form-grid">
         <textarea id="tplOutput" readonly style="min-height: 270px; user-select: text; -webkit-user-select: text; font-size: 13.5px;"></textarea>
         <div class="modal-foot">
-          <button type="button" class="btn-primary" id="copyTplBtn">📋 바로 복사하기</button>
+          <button type="button" class="btn-primary" id="copyTplBtn">바로 복사하기</button>
         </div>
       </div>
     </div>
@@ -1534,12 +1552,12 @@
   <div class="modal-backdrop" id="workPhotoModal">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="workPhotoTitle">
       <div class="modal-head">
-        <h2 class="modal-title" id="workPhotoTitle">📷 작업사진</h2>
+        <h2 class="modal-title" id="workPhotoTitle">작업사진</h2>
         <button type="button" class="btn-ghost" id="closeWorkPhotoBtn">닫기</button>
       </div>
       <div class="work-photo-actions">
-        <button type="button" class="work-photo-btn camera" id="workCamBtn">📷 카메라 촬영</button>
-        <button type="button" class="work-photo-btn gallery" id="workGalleryBtn">🖼️ 갤러리 추가</button>
+        <button type="button" class="work-photo-btn camera" id="workCamBtn">카메라 촬영</button>
+        <button type="button" class="work-photo-btn gallery" id="workGalleryBtn">갤러리 추가</button>
       </div>
       <input type="file" id="workCamInput" accept="image/*" capture="environment" style="display:none" />
       <input type="file" id="workGalleryInput" accept="image/*,.heic,.heif" multiple style="display:none" />
@@ -1560,7 +1578,7 @@
   <div class="modal-backdrop" id="navModal">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="navTitle">
       <div class="modal-head">
-        <h2 class="modal-title" id="navTitle">🧭 길안내</h2>
+        <h2 class="modal-title" id="navTitle">길안내</h2>
         <button type="button" class="btn-ghost" id="closeNavBtn">닫기</button>
       </div>
       <div class="form-grid nav-card">
@@ -1576,7 +1594,7 @@
   <div class="modal-backdrop" id="paySummaryModal">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="paySummaryTitle">
       <div class="modal-head">
-        <h2 class="modal-title" id="paySummaryTitle">💰 결제방식별 합계</h2>
+        <h2 class="modal-title" id="paySummaryTitle">결제방식별 합계</h2>
         <button type="button" class="btn-ghost" id="closePaySummaryBtn">닫기</button>
       </div>
       <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
@@ -1708,11 +1726,11 @@ function parsePriceMan(text) {
 }
 
 const PAYMENT_OPTIONS = [
-  { value: "", label: "💰 미정" },
-  { value: "현금", label: "💵 현금" },
-  { value: "카드", label: "💳 카드" },
-  { value: "계산서", label: "🧾 계산서" },
-  { value: "계좌이체", label: "🏦 계좌이체" }
+  { value: "", label: "결제 미정" },
+  { value: "현금", label: "현금" },
+  { value: "카드", label: "카드" },
+  { value: "계산서", label: "계산서" },
+  { value: "계좌이체", label: "계좌이체" }
 ];
 const DEPOSIT_OPTIONS = ["예약금 생략", "예약금 2만원", "예약금 확인중"];
 
@@ -2371,6 +2389,8 @@ function renderCardHtml(b) {
             <a class="btn" href="${esc(smsHref)}" data-action="send-sms"><svg class="ico" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg> 고객문자</a>
             <button type="button" data-action="check-eta"><svg class="ico" viewBox="0 0 24 24"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg> TMAP</button>
             <button type="button" data-action="nav"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="10" r="3"/><path d="M12 21.7C17.3 17 20 13 20 10a8 8 0 1 0-16 0c0 3 2.7 7 8 11.7z"/></svg> 길안내</button>
+          </div>
+          <div class="card-sub-actions">
             <button type="button" class="btn-ghost" data-action="edit">수정</button>
             <button type="button" class="btn-ghost" data-action="ask-del">삭제</button>
             <button type="button" class="btn-photo" data-action="work-photos"><svg class="ico" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg> 작업사진${b.workPhotos.length ? ` (${b.workPhotos.length}/20)` : ""}</button>
