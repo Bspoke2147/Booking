@@ -1256,6 +1256,45 @@
       .nav-btn.tmap2 { background: var(--surface-2); color: var(--text); font-size: 13px; border: 1px solid var(--border); }
       .nav-btn.kakao { background: #fee500; color: #191919; }
       .nav-btn[href=""] , .nav-btn:not([href]) { opacity: .45; pointer-events: none; }
+
+      /* 변경 로그 */
+      .log-modal { max-width: 560px; }
+      .log-meta-line { font-size: 11.5px; color: var(--muted); margin-bottom: 10px; }
+      .log-list { display: grid; gap: 8px; }
+      .log-item {
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        border-left: 3px solid var(--muted);
+        border-radius: 10px;
+        padding: 10px 12px;
+        display: grid;
+        gap: 5px;
+      }
+      .log-item.act-수정 { border-left-color: var(--accent); }
+      .log-item.act-삭제 { border-left-color: var(--danger); }
+      .log-item.act-등록 { border-left-color: var(--ok); }
+      .log-item.act-복구 { border-left-color: #14b8a6; }
+      .log-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+      .log-time { font-family: 'JetBrains Mono', 'Pretendard', monospace; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+      .log-badge { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; line-height: 1.4; }
+      .log-badge.act-수정 { background: var(--accent-soft); color: var(--accent-text); }
+      .log-badge.act-삭제 { background: var(--danger-soft); color: var(--danger); }
+      .log-badge.act-등록 { background: var(--ok-soft); color: var(--ok); }
+      .log-badge.act-복구 { background: rgba(20, 184, 166, 0.15); color: #0d9488; }
+      .log-badge.actor { background: var(--surface); color: var(--text); border: 1px solid var(--border); }
+      .log-summary { font-size: 13px; font-weight: 700; line-height: 1.35; word-break: keep-all; }
+      .log-changes { display: grid; gap: 3px; font-size: 12px; line-height: 1.45; }
+      .log-change { color: var(--text); word-break: break-word; }
+      .log-change .from { color: var(--muted); text-decoration: line-through; }
+      .log-change .arrow { color: var(--muted); margin: 0 3px; }
+      .log-change .to { color: var(--accent-text); font-weight: 700; }
+      .log-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+      .log-device { font-size: 11px; color: var(--muted); word-break: break-all; }
+      .log-restore-btn { font-size: 12px; padding: 5px 10px; background: var(--accent-soft); color: var(--accent-text); border-color: var(--accent); flex-shrink: 0; }
+      .log-empty { text-align: center; padding: 30px 12px; color: var(--muted); font-size: 13px; }
+      @media (prefers-color-scheme: dark) {
+        .log-badge.act-복구 { color: #5eead4; }
+      }
     </style>
 
 </head>
@@ -1306,6 +1345,7 @@
         <button type="button" id="syncBtn" title="구글 시트에서 새로 불러오기"><svg class="ico" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg> 동기화</button>
         <button type="button" id="sheetBtn" title="구글 시트 열기"><svg class="ico" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg> 시트</button>
         <button type="button" id="openPasteBtn"><svg class="ico" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/></svg> 양식 붙여넣기</button>
+        <button type="button" id="logBtn" style="display:none" title="수정·삭제 변경 로그"><svg class="ico" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15l4-5 3 3 5-7"/></svg> 변경 로그</button>
         <button type="button" id="lockBtn" title="잠금"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></button>
       </div>
     </header>
@@ -1613,6 +1653,23 @@
     </div>
   </div>
 
+  <div class="modal-backdrop" id="logModal">
+    <div class="modal log-modal" role="dialog" aria-modal="true" aria-labelledby="logModalTitle">
+      <div class="modal-head">
+        <h2 class="modal-title" id="logModalTitle">변경 로그</h2>
+        <button type="button" class="btn-ghost" id="closeLogBtn">닫기</button>
+      </div>
+      <div class="chips-scroll" id="logFilters" style="margin-bottom:8px;">
+        <button type="button" class="chip active" data-log-filter="전체">전체</button>
+        <button type="button" class="chip" data-log-filter="수정">수정</button>
+        <button type="button" class="chip" data-log-filter="삭제">삭제</button>
+        <button type="button" class="chip" data-log-filter="등록">등록</button>
+      </div>
+      <div class="log-meta-line" id="logMeta">최근 150건 · 한국 시간(KST)</div>
+      <div id="logList" class="log-list"></div>
+    </div>
+  </div>
+
   </div>
   <script>
 const GAS = "https://script.google.com/macros/s/AKfycbyycwRgpvfp0HW847sUDfIOk-ifhSQQjsFOOKSwkGiP9WPA5T_F7gRESuH8apNm_Vnf3g/exec";
@@ -1811,11 +1868,15 @@ async function apiGet(params, pinOverride) {
   return res.json();
 }
 
+function getDeviceInfo() {
+  return `${getDeviceLabel()} [${getDeviceId()}]`;
+}
+
 async function apiPost(payload) {
   const res = await fetch(GAS, {
     method: "POST",
     headers: { "Content-Type": "text/plain;charset=utf-8" },
-    body: JSON.stringify(Object.assign({ pin: PIN }, payload))
+    body: JSON.stringify(Object.assign({ pin: PIN, device: getDeviceInfo() }, payload))
   });
   if (!res.ok) throw new Error("HTTP " + res.status);
   return res.json();
@@ -1860,6 +1921,8 @@ function applyBranchPermissions(data) {
   const brandTitleEl = document.querySelector(".brand-title");
   if (brandTitleEl) brandTitleEl.textContent = boardTitle;
   document.title = boardTitle;
+  const logBtnEl = document.getElementById("logBtn");
+  if (logBtnEl) logBtnEl.style.display = IS_MASTER ? "inline-flex" : "none";
 }
 
 let localMutationSeq = 0;
@@ -2020,13 +2083,13 @@ function upsertLocal(item) {
 }
 
 async function pushBooking(item) {
-  const data = await apiPost({ action: "save", booking: item });
+  const data = await apiPost({ action: "save", booking: item, device: getDeviceInfo() });
   if (!data.ok) throw new Error(data.error || "저장 실패");
   return data;
 }
 
 async function pushDelete(id) {
-  const data = await apiPost({ action: "delete", id });
+  const data = await apiPost({ action: "delete", id, device: getDeviceInfo() });
   if (!data.ok) throw new Error(data.error || "삭제 실패");
   return data;
 }
@@ -2219,6 +2282,11 @@ function lockApp() {
   PIN = "";
   BOOKINGS = [];
   photoCache = {};
+  IS_MASTER = false;
+  LOGS = [];
+  const logBtnEl = document.getElementById("logBtn");
+  if (logBtnEl) logBtnEl.style.display = "none";
+  document.getElementById("logModal").classList.remove("open");
   showLock("");
 }
 
@@ -3605,6 +3673,126 @@ document.getElementById("closeNavBtn").addEventListener("click", () => {
 });
 document.getElementById("navModal").addEventListener("click", e => {
   if (e.target.id === "navModal") document.getElementById("navModal").classList.remove("open");
+});
+
+/* ---------- 변경 로그 모달 ---------- */
+
+let LOGS = [];
+let logFilter = "전체";
+let logLoading = false;
+let logError = "";
+
+function renderChangeLine(line) {
+  const idx = line.indexOf(" → ");
+  const sep = line.indexOf(": ");
+  if (idx < 0 || sep < 0 || sep > idx) return `<div class="log-change">${esc(line)}</div>`;
+  const label = line.slice(0, sep);
+  const from = line.slice(sep + 2, idx);
+  const to = line.slice(idx + 3);
+  return `<div class="log-change">${esc(label)}: <span class="from">${esc(from)}</span><span class="arrow">→</span><span class="to">${esc(to)}</span></div>`;
+}
+
+function renderLogList() {
+  const list = document.getElementById("logList");
+  document.querySelectorAll("#logFilters .chip").forEach(c => c.classList.toggle("active", c.dataset.logFilter === logFilter));
+  if (logLoading) {
+    list.innerHTML = `<div class="log-empty">불러오는 중...</div>`;
+    return;
+  }
+  if (logError) {
+    list.innerHTML = `<div class="log-empty">${esc(logError)}</div>`;
+    return;
+  }
+  const rows = LOGS.filter(l => logFilter === "전체" || l.action === logFilter);
+  if (!rows.length) {
+    list.innerHTML = `<div class="log-empty">${esc(logFilter)} 로그가 없어요</div>`;
+    return;
+  }
+  list.innerHTML = rows.map(l => {
+    const act = String(l.action || "");
+    const changes = String(l.changes || "").split(/\r?\n/).filter(Boolean);
+    const restoreBtn = act === "삭제"
+      ? `<button type="button" class="log-restore-btn" data-log-restore="${esc(String(l.logIndex))}">복구</button>`
+      : "";
+    return `
+      <div class="log-item act-${esc(act)}">
+        <div class="log-head">
+          <span class="log-time">${esc(l.timestamp || "-")}</span>
+          <span class="log-badge act-${esc(act)}">${esc(act)}</span>
+          <span class="log-badge actor">${esc(l.actor || "알 수 없음")}</span>
+          ${l.branch ? `<span class="log-badge actor">${esc(l.branch)}</span>` : ""}
+        </div>
+        <div class="log-summary">${esc(l.summary || l.bookingId || "")}</div>
+        ${changes.length ? `<div class="log-changes">${changes.map(renderChangeLine).join("")}</div>` : ""}
+        <div class="log-foot">
+          <span class="log-device">${esc(l.device || "기기 정보 없음")}</span>
+          ${restoreBtn}
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+async function loadLogs() {
+  logLoading = true;
+  logError = "";
+  renderLogList();
+  try {
+    const data = await apiGet({ action: "logs" });
+    if (!data.ok) throw new Error(data.error || "로그를 불러오지 못했습니다.");
+    LOGS = Array.isArray(data.logs) ? data.logs : [];
+  } catch (err) {
+    logError = "로그 불러오기 실패 · " + (err.message || "네트워크");
+    LOGS = [];
+  } finally {
+    logLoading = false;
+    renderLogList();
+  }
+}
+
+function openLogModal() {
+  if (!IS_MASTER) return;
+  logFilter = "전체";
+  LOGS = [];
+  document.getElementById("logModal").classList.add("open");
+  loadLogs();
+}
+
+function closeLogModal() {
+  document.getElementById("logModal").classList.remove("open");
+}
+
+async function restoreLog(logIndex) {
+  if (!logIndex) return;
+  const btn = document.querySelector(`#logList [data-log-restore="${logIndex}"]`);
+  if (btn) { btn.disabled = true; btn.textContent = "복구 중..."; }
+  try {
+    const data = await apiPost({ action: "restore", logIndex, device: getDeviceInfo() });
+    if (!data.ok) throw new Error(data.error || "복구 실패");
+    showToast("삭제된 예약을 복구했어요");
+    await syncFromSheet(true, true);
+    await loadLogs();
+  } catch (err) {
+    showToast("복구 실패: " + (err.message || err));
+    if (btn) { btn.disabled = false; btn.textContent = "복구"; }
+  }
+}
+
+document.getElementById("logBtn").addEventListener("click", openLogModal);
+document.getElementById("closeLogBtn").addEventListener("click", closeLogModal);
+document.getElementById("logModal").addEventListener("click", e => {
+  if (e.target.id === "logModal") closeLogModal();
+});
+document.getElementById("logFilters").addEventListener("click", e => {
+  const chip = e.target.closest("[data-log-filter]");
+  if (!chip) return;
+  logFilter = chip.dataset.logFilter;
+  renderLogList();
+});
+document.getElementById("logList").addEventListener("click", e => {
+  const btn = e.target.closest("[data-log-restore]");
+  if (!btn) return;
+  restoreLog(btn.dataset.logRestore);
 });
 
 /* ---------- 잠금/동기화 버튼 ---------- */
