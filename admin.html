@@ -1295,6 +1295,57 @@
       @media (prefers-color-scheme: dark) {
         .log-badge.act-복구 { color: #5eead4; }
       }
+
+      /* 재주문 배너 · 고객 방문 이력 */
+      .repeat-banner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        width: 100%;
+        box-sizing: border-box;
+        text-align: left;
+        cursor: pointer;
+        font-family: inherit;
+        font-size: 13px;
+        font-weight: 700;
+        line-height: 1.35;
+        color: #7dd3fc;
+        background: linear-gradient(90deg, #0c3a52 0%, #0d2a44 100%);
+        border: 1px solid rgba(56, 189, 248, 0.28);
+        border-radius: 10px;
+        padding: 9px 12px;
+        letter-spacing: -0.01em;
+        -webkit-tap-highlight-color: transparent;
+      }
+      .repeat-banner:active { opacity: 0.88; }
+      .repeat-banner:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      .repeat-banner .repeat-main { min-width: 0; }
+      .repeat-banner .repeat-go { flex-shrink: 0; color: #bae6fd; font-weight: 600; font-size: 12.5px; white-space: nowrap; }
+      .repeat-modal { max-width: 560px; }
+      .repeat-meta { font-size: 12px; color: var(--muted); margin-bottom: 10px; line-height: 1.4; }
+      .repeat-list { display: grid; gap: 8px; }
+      .hist-item {
+        background: var(--surface-2);
+        border: 1px solid var(--border);
+        border-left: 3px solid var(--muted);
+        border-radius: 10px;
+        padding: 10px 12px;
+        display: grid;
+        gap: 6px;
+      }
+      .hist-item.current { border-left-color: var(--accent); background: var(--accent-soft); }
+      .hist-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+      .hist-date { font-family: 'JetBrains Mono', 'Pretendard', monospace; font-size: 13px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+      .hist-raw { font-size: 11.5px; color: var(--muted); }
+      .hist-badge { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; background: var(--surface); color: var(--muted); border: 1px solid var(--border); line-height: 1.4; }
+      .hist-badge.match { background: var(--accent-soft); color: var(--accent-text); border-color: transparent; }
+      .hist-badge.current { background: var(--accent); color: #fff; border-color: transparent; }
+      .hist-rows { display: grid; grid-template-columns: 48px 1fr; gap: 3px 8px; font-size: 12.5px; align-items: baseline; }
+      .hist-k { color: var(--muted); font-size: 11.5px; font-weight: 600; }
+      .hist-v { color: var(--text); word-break: break-word; }
+      .hist-v.mono { font-family: 'JetBrains Mono', 'Pretendard', monospace; font-variant-numeric: tabular-nums; }
+      .repeat-empty { text-align: center; padding: 24px 12px; color: var(--muted); font-size: 13px; }
     </style>
 
 </head>
@@ -1667,6 +1718,17 @@
       </div>
       <div class="log-meta-line" id="logMeta">최근 150건 · 한국 시간(KST)</div>
       <div id="logList" class="log-list"></div>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="repeatModal">
+    <div class="modal repeat-modal" role="dialog" aria-modal="true" aria-labelledby="repeatModalTitle">
+      <div class="modal-head">
+        <h2 class="modal-title" id="repeatModalTitle">고객 방문 이력</h2>
+        <button type="button" class="btn-ghost" id="closeRepeatBtn">닫기</button>
+      </div>
+      <div class="repeat-meta" id="repeatMeta"></div>
+      <div class="repeat-list" id="repeatList"></div>
     </div>
   </div>
 
@@ -2287,6 +2349,8 @@ function lockApp() {
   const logBtnEl = document.getElementById("logBtn");
   if (logBtnEl) logBtnEl.style.display = "none";
   document.getElementById("logModal").classList.remove("open");
+  document.getElementById("repeatModal").classList.remove("open");
+  repeatModalItemId = null;
   showLock("");
 }
 
@@ -2360,6 +2424,277 @@ let lastFilterKey = "";
 let lastSortedDisplayList = [];
 let loadMoreObserver = null;
 
+/* ---------- 재주문 고객(방문 이력) 판정 ---------- */
+
+const REPEAT_EXCLUDED_STATUS = new Set(["취소", "예약거절"]);
+const ADDR_CITY_RULES = [
+  [/^서울(?:특별시|시)?(?=\s|$)/, "서울특별시"],
+  [/^부산(?:광역시|시)?(?=\s|$)/, "부산광역시"],
+  [/^대구(?:광역시|시)?(?=\s|$)/, "대구광역시"],
+  [/^인천(?:광역시|시)?(?=\s|$)/, "인천광역시"],
+  [/^광주(?:광역시|시)?(?=\s|$)/, "광주광역시"],
+  [/^대전(?:광역시|시)?(?=\s|$)/, "대전광역시"],
+  [/^울산(?:광역시|시)?(?=\s|$)/, "울산광역시"],
+  [/^세종(?:특별자치시|시)?(?=\s|$)/, "세종특별자치시"],
+  [/^경기도?(?=\s|$)/, "경기"],
+  [/^강원(?:특별자치도|도)?(?=\s|$)/, "강원"],
+  [/^충청북도|^충북(?=\s|$)/, "충북"],
+  [/^충청남도|^충남(?=\s|$)/, "충남"],
+  [/^전라북도|^전북(?=\s|$)/, "전북"],
+  [/^전라남도|^전남(?=\s|$)/, "전남"],
+  [/^경상북도|^경북(?=\s|$)/, "경북"],
+  [/^경상남도|^경남(?=\s|$)/, "경남"],
+  [/^제주(?:특별자치도|도)?(?=\s|$)/, "제주"]
+];
+
+function normalizePhoneKey(phone) {
+  const digits = String(phone || "").replace(/\D/g, "");
+  return digits.length >= 8 ? digits : "";
+}
+
+/* 주소 정규화: 공백·괄호 정리, 시/도 약칭 통일, 동·호수/층수는 그대로 보존 */
+function normalizeAddressKey(address) {
+  let s = String(address || "").trim();
+  if (!s || s === "주소 미입력") return "";
+  s = s.replace(/\s+/g, " ");
+  s = s.replace(/\(\s+/g, "(").replace(/\s+\)/g, ")").replace(/\(\s*\)/g, "");
+  s = s.replace(/\(([^)]*)\)/g, (m, inner) => `(${inner.replace(/\s+/g, " ").trim()})`);
+  s = s.replace(/[,·]/g, " ");
+  s = s.replace(/\s+/g, " ").trim();
+  for (const [re, rep] of ADDR_CITY_RULES) {
+    if (re.test(s)) { s = s.replace(re, rep); break; }
+  }
+  s = s.replace(/\s+/g, " ").trim().toLowerCase();
+  if (s.replace(/\s/g, "").length < 6) return "";
+  return s;
+}
+
+function kstYearOfIso(iso) {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return null;
+  const y = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Seoul", year: "numeric" }).format(d);
+  return parseInt(y, 10) || null;
+}
+
+/* 예약일시 문자열 → 방문 시각(ms). "9월 29일 13시", "2026-05-12", "26년 5월 7일" 등 지원 */
+function parseVisitTimestamp(datetimeStr, createdAt) {
+  const s = String(datetimeStr || "").replace(/\s+/g, " ").trim();
+  if (!s) return null;
+  let year = null, month = 0, day = 0;
+  const iso = s.match(/(20\d{2})\s*[-./]\s*(\d{1,2})\s*[-./]\s*(\d{1,2})/);
+  if (iso) {
+    year = parseInt(iso[1], 10);
+    month = parseInt(iso[2], 10);
+    day = parseInt(iso[3], 10);
+  } else {
+    const md = s.match(/(\d{1,2})\s*월\s*(\d{1,2})\s*일/) || s.match(/(?:^|\s)(\d{1,2})\s*[./]\s*(\d{1,2})(?=\s|$|일)/);
+    if (!md) return null;
+    month = parseInt(md[1], 10);
+    day = parseInt(md[2], 10);
+    const ym4 = s.match(/(20\d{2})\s*년/);
+    const ym2 = s.match(/(?:^|\s)(\d{2})\s*년/);
+    if (ym4) year = parseInt(ym4[1], 10);
+    else if (ym2) year = 2000 + parseInt(ym2[1], 10);
+  }
+  if (!month || month > 12 || !day || day > 31) return null;
+  let hour = 0, minute = 0;
+  const hmKor = s.match(/(오전|오후|새벽|밤)?\s*(\d{1,2})\s*(?:[~∼]\s*\d{1,2}\s*)?시(?:\s*(\d{1,2})\s*분)?/);
+  const hmCol = s.match(/(오전|오후)?\s*(\d{1,2}):(\d{2})/);
+  if (hmKor) {
+    hour = parseInt(hmKor[2], 10);
+    minute = hmKor[3] ? parseInt(hmKor[3], 10) : 0;
+    if (hmKor[1] === "오후" && hour < 12) hour += 12;
+    if ((hmKor[1] === "오전" || hmKor[1] === "새벽") && hour === 12) hour = 0;
+  } else if (hmCol) {
+    hour = parseInt(hmCol[2], 10);
+    minute = parseInt(hmCol[3], 10);
+    if (hmCol[1] === "오후" && hour < 12) hour += 12;
+    if (hmCol[1] === "오전" && hour === 12) hour = 0;
+  }
+  if (hour > 23) hour = 23;
+  if (minute > 59) minute = 59;
+  if (year === null) {
+    year = kstYearOfIso(createdAt) || new Date().getFullYear();
+    const probe = new Date(year, month - 1, day, hour, minute, 0, 0).getTime();
+    if (probe > Date.now() + 45 * 86400000) year -= 1;
+  }
+  const ts = new Date(year, month - 1, day, hour, minute, 0, 0).getTime();
+  return Number.isNaN(ts) ? null : ts;
+}
+
+function compareVisitsAsc(a, b) {
+  const au = a.ts === null || a.ts === undefined;
+  const bu = b.ts === null || b.ts === undefined;
+  if (au !== bu) return au ? 1 : -1;
+  if (!au && a.ts !== b.ts) return a.ts - b.ts;
+  if (a.createdAtMs !== b.createdAtMs) return a.createdAtMs - b.createdAtMs;
+  return String(a.id).localeCompare(String(b.id));
+}
+
+function compareVisitsDesc(a, b) {
+  const au = a.ts === null || a.ts === undefined;
+  const bu = b.ts === null || b.ts === undefined;
+  if (au !== bu) return au ? 1 : -1;
+  if (!au && a.ts !== b.ts) return b.ts - a.ts;
+  if (a.createdAtMs !== b.createdAtMs) return b.createdAtMs - a.createdAtMs;
+  return String(b.id).localeCompare(String(a.id));
+}
+
+let repeatIndex = null;
+
+function buildRepeatIndex(bookings) {
+  const recs = bookings.map(b => {
+    const cd = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+    return {
+      id: b.id,
+      b,
+      ts: parseVisitTimestamp(b.datetime, b.createdAt),
+      createdAtMs: Number.isNaN(cd) ? 0 : cd,
+      p: normalizePhoneKey(b.phone),
+      a: normalizeAddressKey(b.address),
+      excluded: REPEAT_EXCLUDED_STATUS.has(String(b.status || ""))
+    };
+  });
+  const byId = new Map(recs.map(r => [r.id, r]));
+  const phoneMap = new Map();
+  const addrMap = new Map();
+  const pushTo = (map, key, id) => {
+    if (!key) return;
+    if (!map.has(key)) map.set(key, []);
+    map.get(key).push(id);
+  };
+  for (const r of recs) {
+    if (r.excluded) continue;
+    pushTo(phoneMap, r.p, r.id);
+    pushTo(addrMap, r.a, r.id);
+  }
+  const info = new Map();
+  for (const r of recs) {
+    if (r.excluded) continue;
+    const phoneMatches = new Set(((r.p && phoneMap.get(r.p)) || []).filter(id => id !== r.id));
+    const addrMatches = new Set(((r.a && addrMap.get(r.a)) || []).filter(id => id !== r.id));
+    if (!phoneMatches.size && !addrMatches.size) continue;
+    const groupIds = new Set([r.id, ...phoneMatches, ...addrMatches]);
+    const group = [...groupIds].map(id => byId.get(id)).filter(Boolean).sort(compareVisitsAsc);
+    const idx = group.findIndex(g => g.id === r.id);
+    const prev = idx > 0 ? group[idx - 1] : null;
+    const next = idx >= 0 && idx < group.length - 1 ? group[idx + 1] : null;
+    const lastVisit = prev || next || null;
+    info.set(r.id, {
+      id: r.id,
+      round: idx + 1,
+      total: group.length,
+      lastVisitTs: lastVisit ? lastVisit.ts : null,
+      lastVisitId: lastVisit ? lastVisit.id : null,
+      currentRec: r,
+      group,
+      phoneMatches,
+      addrMatches
+    });
+  }
+  return { info, recs, byId };
+}
+
+function getRepeatIndex() {
+  if (!repeatIndex) repeatIndex = buildRepeatIndex(BOOKINGS);
+  return repeatIndex;
+}
+
+function getRepeatInfo(id) {
+  return getRepeatIndex().info.get(id) || null;
+}
+
+function formatVisitDate(ts) {
+  if (ts === null || ts === undefined) return "";
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return "";
+  const p = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())}`;
+}
+
+function formatVisitDateTime(ts) {
+  if (ts === null || ts === undefined) return "";
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return "";
+  const p = n => String(n).padStart(2, "0");
+  const hm = `${p(d.getHours())}:${p(d.getMinutes())}`;
+  return `${formatVisitDate(ts)} ${hm === "00:00" ? "" : hm}`.trim();
+}
+
+function repeatMatchLabel(phoneMatch, addrMatch) {
+  if (phoneMatch && addrMatch) return "연락처·주소";
+  if (phoneMatch) return "연락처";
+  if (addrMatch) return "주소";
+  return "";
+}
+
+let repeatModalItemId = null;
+
+function renderRepeatModal() {
+  if (!repeatModalItemId) return;
+  const info = getRepeatInfo(repeatModalItemId);
+  const metaEl = document.getElementById("repeatMeta");
+  const listEl = document.getElementById("repeatList");
+  if (!info) {
+    metaEl.textContent = "";
+    listEl.innerHTML = `<div class="repeat-empty">방문 이력이 없어요.</div>`;
+    return;
+  }
+  const cur = info.currentRec;
+  let cancelledCount = 0;
+  if (cur.p || cur.a) {
+    for (const b of BOOKINGS) {
+      if (!REPEAT_EXCLUDED_STATUS.has(String(b.status || ""))) continue;
+      if (b.id === info.id) continue;
+      const p = normalizePhoneKey(b.phone);
+      const a = normalizeAddressKey(b.address);
+      if ((cur.p && p && p === cur.p) || (cur.a && a && a === cur.a)) cancelledCount += 1;
+    }
+  }
+  metaEl.textContent = `총 ${info.total}건 · 현재 ${info.round}회차${cancelledCount ? ` · 취소 ${cancelledCount}건 제외` : ""}`;
+  const desc = info.group.slice().sort(compareVisitsDesc);
+  listEl.innerHTML = desc.map(g => {
+    const isCur = g.id === info.id;
+    const label = isCur ? "" : repeatMatchLabel(info.phoneMatches.has(g.id), info.addrMatches.has(g.id));
+    const tsText = g.ts !== null && g.ts !== undefined ? formatVisitDateTime(g.ts) : "날짜 미상";
+    const rawText = g.ts !== null && g.ts !== undefined && g.b.datetime ? String(g.b.datetime) : "";
+    const rawPrice = String(g.b.price || "").trim();
+    const price = (!rawPrice || rawPrice === "0") ? "미정" : rawPrice;
+    const product = String(g.b.product || "").trim() || "-";
+    const branch = String(g.b.branch || "").trim() || "-";
+    return `
+      <div class="hist-item ${isCur ? "current" : ""}" data-hist-id="${esc(g.id)}">
+        <div class="hist-head">
+          <span class="hist-date">${esc(tsText)}</span>
+          <span class="status-pill ${esc(statusClass(g.b.status))}">${esc(g.b.status || "-")}</span>
+          ${isCur ? `<span class="hist-badge current">현재 건</span>` : (label ? `<span class="hist-badge match">${esc(label)}</span>` : "")}
+        </div>
+        ${rawText && rawText !== tsText ? `<div class="hist-raw">${esc(rawText)}</div>` : ""}
+        <div class="hist-rows">
+          <span class="hist-k">지점</span><span class="hist-v">${esc(branch)}</span>
+          <span class="hist-k">제품</span><span class="hist-v">${esc(product)}</span>
+          <span class="hist-k">금액</span><span class="hist-v mono">${esc(price)}</span>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function openRepeatModal(itemOrId) {
+  const id = typeof itemOrId === "string" ? itemOrId : (itemOrId && itemOrId.id);
+  if (!id) return;
+  repeatIndex = buildRepeatIndex(BOOKINGS);
+  repeatModalItemId = id;
+  renderRepeatModal();
+  document.getElementById("repeatModal").classList.add("open");
+}
+
+function closeRepeatModal() {
+  repeatModalItemId = null;
+  document.getElementById("repeatModal").classList.remove("open");
+}
+
 function renderCardHtml(b) {
     const cleanPhone = String(b.phone || "").replace(/[^0-9+]/g, "");
     const telHref = `tel:${cleanPhone}`;
@@ -2372,6 +2707,12 @@ function renderCardHtml(b) {
     const currentDep = b.deposit || "예약금 생략";
     const depChoices = DEPOSIT_OPTIONS.includes(currentDep) ? DEPOSIT_OPTIONS : [currentDep, ...DEPOSIT_OPTIONS];
     const isCancelledOrRejected = b.status === "취소" || b.status === "예약거절";
+    const repeatInfo = getRepeatInfo(b.id);
+    const repeatLastText = repeatInfo
+      ? (repeatInfo.lastVisitTs !== null && repeatInfo.lastVisitTs !== undefined
+          ? `마지막 방문 ${formatVisitDate(repeatInfo.lastVisitTs)}`
+          : "이전 방문 기록 있음")
+      : "";
     return `
       <article class="card status-${esc(statusClass(b.status))}" data-id="${esc(b.id)}">
         <div class="card-head">
@@ -2390,6 +2731,13 @@ function renderCardHtml(b) {
             ${STATUS_ORDER.map(s => `<option value="${s}" ${b.status === s ? "selected" : ""}>${s}</option>`).join("")}
           </select>
         </div>
+
+        ${repeatInfo ? `
+          <button type="button" class="repeat-banner" data-action="repeat-history" aria-label="고객 방문 이력 보기">
+            <span class="repeat-main">재주문 ${repeatInfo.round}회차 · ${esc(repeatLastText)}</span>
+            <span class="repeat-go">이력 ›</span>
+          </button>
+        ` : ""}
 
         <div class="rows">
           <div class="row">
@@ -2528,6 +2876,7 @@ function appendMoreCards() {
 }
 
 function render() {
+  repeatIndex = buildRepeatIndex(BOOKINGS);
   const all = BOOKINGS;
   const filtered = all.filter(b => {
     if (filterStatus !== "전체" && b.status !== filterStatus) return false;
@@ -3329,6 +3678,11 @@ document.getElementById("bookingList").addEventListener("click", async e => {
 
   const action = btn.dataset.action;
 
+  if (action === "repeat-history") {
+    openRepeatModal(item);
+    return;
+  }
+
   if (action === "save-reason") {
     const input = card.querySelector(".reason-input");
     const newReason = input ? input.value : "";
@@ -3793,6 +4147,13 @@ document.getElementById("logList").addEventListener("click", e => {
   const btn = e.target.closest("[data-log-restore]");
   if (!btn) return;
   restoreLog(btn.dataset.logRestore);
+});
+
+/* ---------- 고객 방문 이력 모달 ---------- */
+
+document.getElementById("closeRepeatBtn").addEventListener("click", closeRepeatModal);
+document.getElementById("repeatModal").addEventListener("click", e => {
+  if (e.target.id === "repeatModal") closeRepeatModal();
 });
 
 /* ---------- 잠금/동기화 버튼 ---------- */

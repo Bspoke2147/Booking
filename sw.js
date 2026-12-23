@@ -1,5 +1,5 @@
 /* 비스포크 예약판 PWA - 앱 껍데기만 캐시하고 데이터는 항상 시트에서 새로 받아옵니다. */
-const CACHE = "bespoke-admin-v8";
+const CACHE = "bespoke-admin-v9";
 const SHELL = [
   "./admin.html",
   "./manifest.webmanifest",
